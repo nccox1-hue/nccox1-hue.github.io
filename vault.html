@@ -184,6 +184,47 @@
   .cf-edit input[type=text]{margin-top:0;}
   .cf-edit .cf-edit-bottom{display:flex; align-items:center; justify-content:space-between; font-size:.78rem; color:var(--text-dim);}
   .cf-edit .cf-edit-bottom label{margin:0; display:flex; align-items:center; gap:6px; color:var(--text);}
+  /* --- import --- */
+  .map-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; margin-top:8px;}
+  .map-row{display:flex; flex-direction:column; gap:3px;}
+  .map-row span{font-size:.72rem; color:var(--text-dim);}
+  select{
+    width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    border-radius:8px; padding:8px 10px; font-size:.85rem; font-family:inherit;
+  }
+  select:focus{outline:none; border-color:var(--accent);}
+  .opt-list{display:flex; flex-direction:column; gap:8px; margin-top:10px;}
+  .opt-list label{margin:0; display:flex; align-items:flex-start; gap:8px; color:var(--text); font-size:.82rem; line-height:1.4;}
+  .opt-list input[type=checkbox]{margin:2px 0 0;}
+  .preview-wrap{margin-top:12px; overflow-x:auto; border:1px solid var(--border); border-radius:10px;}
+  table.preview{border-collapse:collapse; width:100%; font-size:.75rem;}
+  table.preview th, table.preview td{
+    text-align:left; padding:7px 9px; border-bottom:1px solid var(--border); white-space:nowrap;
+  }
+  table.preview th{color:var(--text-dim); font-weight:500; background:var(--panel-2);}
+  table.preview td{font-family:var(--mono); color:var(--text);}
+  table.preview tr:last-child td{border-bottom:none;}
+  .conflict{
+    background:var(--panel-2); border:1px solid var(--border); border-left:3px solid var(--warn);
+    border-radius:10px; padding:12px; margin-top:8px;
+  }
+  .conflict-head{font-size:.85rem; font-weight:600; margin-bottom:2px;}
+  .conflict-key{font-size:.72rem; color:var(--text-dim); font-family:var(--mono); margin-bottom:9px;}
+  .conflict-opts{display:flex; flex-direction:column; gap:6px;}
+  .conflict-opts label{
+    margin:0; display:flex; align-items:flex-start; gap:8px; color:var(--text);
+    font-size:.8rem; line-height:1.45; cursor:pointer;
+  }
+  .conflict-opts input[type=radio]{margin:3px 0 0;}
+  .conflict-val{font-family:var(--mono); color:var(--text-dim);}
+  .conflict-val b{color:var(--text); font-weight:600;}
+  .conflict-when{font-size:.72rem; color:var(--text-dim);}
+  .import-summary{font-size:.82rem; color:var(--text-dim); margin-top:12px; line-height:1.6;}
+  .import-summary b{color:var(--text);}
+  input[type=file]{
+    width:100%; margin-top:6px; font-size:.82rem; color:var(--text-dim);
+    background:var(--panel-2); border:1px solid var(--border); border-radius:8px; padding:10px 12px;
+  }
   /* --- toast --- */
   #toast{
     position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px);
@@ -308,6 +349,7 @@
       </div>
       <div class="btn-row">
         <button id="btnSave" title="Save to GitHub">💾 Save</button>
+        <button class="icon ghost" id="btnImport" title="Import from CSV">📥</button>
         <button class="icon ghost" id="btnReload" title="Reload from GitHub">⟳</button>
         <button class="icon ghost" id="btnSettings" title="Settings">⚙️</button>
         <button class="icon ghost" id="btnLock" title="Lock">🔒</button>
@@ -409,6 +451,77 @@
       <div class="btn-row" style="margin-left:auto;">
         <button class="ghost" id="btnCancelEntry" type="button">Cancel</button>
         <button class="primary" id="btnSaveEntry" type="button">Save entry</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ IMPORT MODAL ============ -->
+<div class="modal-backdrop hidden" id="importModalBackdrop">
+  <div class="modal" style="max-width:660px;">
+    <h2>Import from CSV</h2>
+    <p class="hint">
+      The file is read in this browser and never uploaded anywhere. Entries land in the
+      unsaved list — review them, then press <b>Save</b> to encrypt and sync.
+    </p>
+    <p class="hint">
+      <b>Your CSV holds live passwords in plain text.</b> Delete it once the import is
+      done, and empty the recycle bin. Don't leave it in a synced folder.
+    </p>
+
+    <label for="importFile">CSV file</label>
+    <input type="file" id="importFile" accept=".csv,.txt,text/csv,text/plain">
+    <div class="btn-row" style="margin-top:8px;">
+      <button id="btnTemplate" type="button">⬇ Download blank template</button>
+    </div>
+    <div class="error-msg" id="importError"></div>
+
+    <div id="importStep2" class="hidden">
+      <label style="margin-top:18px;">Column mapping</label>
+      <p class="hint" style="margin-top:0;">Auto-detected from your headers. Change anything that's wrong.</p>
+      <div class="map-grid" id="mapGrid"></div>
+
+      <label style="margin-top:18px;">Options</label>
+      <div class="opt-list">
+        <label><input type="checkbox" id="optAutoCat" checked>
+          <span>Auto-categorise rows with no category, by matching the name and web address
+          against a built-in keyword list. Runs offline — nothing is sent anywhere.</span></label>
+        <label><input type="checkbox" id="optWorkCat">
+          <span>Treat anything matching this as <b>Work</b>:
+            <input type="text" id="optWorkTerm" placeholder="e.g. your work email domain" style="margin-top:5px;"></span></label>
+        <label><input type="checkbox" id="optTagImported" checked>
+          <span>Tag every imported entry <b>imported</b> so you can filter and review them.</span></label>
+        <label><input type="checkbox" id="optExtraCF" checked>
+          <span>Turn unmapped columns into custom fields. Anything that looks like a PIN,
+          code, memorable word or security answer is marked secret.</span></label>
+        <label><input type="checkbox" id="optKeepOld" checked>
+          <span>When an imported password replaces an existing one, keep the old value on the
+          entry as a secret custom field — in case the new one turns out to be the stale copy.</span></label>
+      </div>
+
+      <div id="conflictBlock" class="hidden">
+        <label style="margin-top:18px;">Conflicts to resolve — <span id="conflictCount">0</span></label>
+        <p class="hint" style="margin-top:0;">
+          Same site and username, but a different password. Exact duplicates were merged
+          automatically; these are the ones only you can settle.
+        </p>
+        <div class="btn-row" style="margin-top:8px;">
+          <button id="btnAllExisting" type="button">Keep all existing</button>
+          <button id="btnAllImported" type="button">Use all imported</button>
+          <button id="btnAllBoth" type="button">Keep both every time</button>
+        </div>
+        <div id="conflictList"></div>
+      </div>
+
+      <label style="margin-top:18px;">New entries</label>
+      <div class="preview-wrap"><table class="preview" id="previewTable"></table></div>
+      <div class="import-summary" id="importSummary"></div>
+    </div>
+
+    <div class="modal-actions">
+      <div class="btn-row" style="margin-left:auto;">
+        <button class="ghost" id="btnCancelImport" type="button">Cancel</button>
+        <button class="primary hidden" id="btnDoImport" type="button">Import</button>
       </div>
     </div>
   </div>
@@ -780,6 +893,8 @@ function applyReadOnly(){
   el('btnSave').disabled = ro;
   el('btnAddEntry').classList.toggle('hidden', state.mode === "offline");
   el('btnAddEntry').disabled = ro;
+  el('btnImport').classList.toggle('hidden', state.mode === "offline");
+  el('btnImport').disabled = ro;
 }
 
 /* ================= load / unlock flow ================= */
@@ -1032,6 +1147,7 @@ function lockVault(force){
   state.dirty = false;
   state.revealed.clear();
   closeEntryModal();
+  closeImportModal();          // drops any parsed CSV still held in memory
   if (!force){
     showScreen('lockScreen');
     showLockSubState(state.remoteFile ? 'unlockState' : 'loadingState');
@@ -1450,7 +1566,9 @@ el('entryModalBackdrop').addEventListener('click', (e)=>{
   if (e.target === el('entryModalBackdrop')) closeEntryModal();
 });
 document.addEventListener('keydown', (e)=>{
-  if (e.key === 'Escape' && !el('entryModalBackdrop').classList.contains('hidden')) closeEntryModal();
+  if (e.key !== 'Escape') return;
+  if (!el('entryModalBackdrop').classList.contains('hidden')) closeEntryModal();
+  else if (!el('importModalBackdrop').classList.contains('hidden')) closeImportModal();
 });
 
 /* --- password field: show/hide, generator, strength --- */
@@ -1632,6 +1750,686 @@ el('btnDeleteEntry').addEventListener('click', ()=>{
   closeEntryModal();
   renderFilters();
   renderEntries();
+});
+
+/* =====================================================================
+ * CSV import — runs entirely in this browser. The file is read with the
+ * File API, parsed here, and merged into the in-memory entry list. It is
+ * never uploaded; the only thing that ever leaves is the encrypted blob,
+ * and only when the user presses Save.
+ * ===================================================================== */
+
+const IMPORT_FIELDS = [
+  ["title",     "Name / site"],
+  ["username",  "Username / email"],
+  ["password",  "Password"],
+  ["url",       "URL"],
+  ["notes",     "Notes"],
+  ["category",  "Category"],
+  ["tags",      "Tags"],
+  ["favourite", "Favourite"],
+  ["changed",   "Last changed (optional)"]
+];
+
+// Header names used by the common exporters (Chrome, Bitwarden, LastPass,
+// 1Password, KeePass, Firefox) plus the obvious hand-typed variants.
+const HEADER_ALIASES = {
+  title:     ["name","title","account","account name","site","entry","item","display name","login name"],
+  username:  ["username","user","user name","login","login name","login_username","email","e-mail","email address","account"],
+  password:  ["password","pass","pwd","login_password","secret","passphrase"],
+  url:       ["url","web site","website","site url","web address","login_uri","uri","link","host","hostname"],
+  notes:     ["notes","note","comment","comments","extra","description","memo"],
+  category:  ["category","folder","group","grouping","collection","section"],
+  tags:      ["tags","tag","labels","label","keywords"],
+  favourite: ["favourite","favorite","fav","starred","star","favourites","favorites"],
+  changed:   ["last changed","password last changed","last modified","date modified","modified",
+              "revisiondate","revision date","updated at","updated","last used","created"]
+};
+
+/* Keyword -> category. First match wins, so order matters: "amazon prime"
+ * must be tested as a subscription before "amazon" as a shop. UK-weighted,
+ * because that's where the accounts are. */
+const CATEGORY_RULES = [
+  ["Banking", ["natwest","barclays","barclaycard","halifax","lloyds","hsbc","santander","nationwide",
+    "monzo","starling","revolut","tsb","first direct","co-operative bank","chase","amex","american express",
+    "capital one","paypal","wise.com","transferwise","mortgage","building society","credit union",
+    "experian","equifax","clearscore","moneybox","vanguard","hargreaves","trading212","freetrade",
+    "coinbase","kraken","binance","nutmeg","plum","chip.co"]],
+  ["Government", ["hmrc","gov.uk","dvla","dvsa","nhs","passport office","student loan","tv licen",
+    "companies house","electoral","council tax","pension service","universal credit"]],
+  ["Utilities", ["octopus energy","british gas","e.on","eon next","edf","ovo energy","scottish power",
+    "shell energy","bulb","utilita","thames water","severn trent","united utilities","anglian water",
+    "yorkshire water","wessex water","bt.com","bt broadband","virgin media","sky broadband","plusnet",
+    "talktalk","vodafone","ee.co.uk","o2.co.uk","three.co.uk","giffgaff","lebara","smarty"]],
+  ["Subscriptions", ["netflix","spotify","disney","amazon prime","prime video","now tv","nowtv","sky.com",
+    "apple music","apple tv","youtube premium","audible","deezer","tidal","hulu","paramount","britbox",
+    "dazn","patreon","substack","adobe","microsoft 365","office 365","dropbox","icloud","google one",
+    "xbox","playstation","nintendo","steampowered","epicgames","strava","duolingo","headspace","calm.com",
+    "medium.com","new scientist","which.co.uk"]],
+  ["Motoring", ["autotrader","kwik fit","halfords","rac.co.uk","theaa","the aa","motability","parkers",
+    "zap-map","zapmap","electroverse","bp pulse","pod point","podpoint","instavolt","gridserve","ionity",
+    "tesla","chargeplace","shell recharge","osprey charging","mer.eco","fastned","dvla vehicle","mot history"]],
+  ["Insurance", ["admiral","direct line","aviva","churchill","hastings direct","lv.com","esure","ageas",
+    "more than","saga.co.uk","comparethemarket","confused.com","gocompare","moneysupermarket",
+    "bupa","axa","vitality","legal & general","zurich"]],
+  ["Travel", ["booking.com","airbnb","expedia","ryanair","easyjet","british airways","jet2","tui.co.uk",
+    "trainline","national rail","lner","avanti","crosscountry","trivago","hotels.com","skyscanner",
+    "uber","bolt.eu","national express","megabus","p&o","brittany ferries","eurotunnel","eurostar",
+    "premier inn","travelodge","hilton","marriott","parkdean","haven.com"]],
+  ["Developer", ["github","gitlab","bitbucket","npmjs","pypi","docker","aws.amazon","amazon web services",
+    "azure","google cloud","digitalocean","heroku","vercel","netlify","cloudflare","atlassian","jira",
+    "confluence","stackoverflow","stack overflow","huggingface","openai","anthropic","claude.ai",
+    "postman","ngrok","raspberrypi","arduino","jetbrains","sourcetree"]],
+  ["Email", ["gmail","googlemail","outlook","hotmail","yahoo mail","yahoo.com","protonmail","proton.me",
+    "fastmail","aol","zoho mail","tutanota","mail.com"]],
+  ["Social", ["facebook","instagram","twitter","x.com","linkedin","reddit","tiktok","snapchat","whatsapp",
+    "telegram","discord","pinterest","tumblr","mastodon","bluesky","threads.net","nextdoor","strava club"]],
+  ["Shopping", ["amazon","ebay","argos","currys","john lewis","marks and spencer","marksandspencer","m&s",
+    "next.co.uk","asos","zara","h&m","ikea","screwfix","toolstation","wickes","b&q","diy.com","tesco",
+    "sainsbury","asda","morrisons","aldi","lidl","waitrose","ocado","boots.com","superdrug","etsy",
+    "vinted","gumtree","very.co.uk","ao.com","decathlon","sports direct","jd sports","wiggle","evanscycles",
+    "gymshark","the range","dunelm","wayfair","temu","shein","aliexpress"]],
+  ["Health", ["patient access","patientaccess","myfitnesspal","fitbit","garmin","specsavers","vision express",
+    "boots pharmacy","dentist","physio","withings","whoop","oura"]]
+];
+
+function hostOf(url){
+  if (!url) return "";
+  try{
+    return new URL(/^[a-z]+:\/\//i.test(url) ? url : "https://" + url).hostname.toLowerCase();
+  } catch(e){ return String(url).toLowerCase(); }
+}
+
+/* Keyword matching is deliberately not a substring test. "x.com" is a
+ * substring of "screwfix.com", "chase" of "purchase", "uber" of "tuber" —
+ * plain includes() miscategorises silently, which is worse than not
+ * categorising at all. So: hostnames match on whole labels, and titles
+ * match on word boundaries. */
+function hostHasKeyword(host, kw){
+  const h = host.split(".").filter(Boolean);
+  const k = kw.split(".").filter(Boolean);
+  if (!k.length || k.length > h.length) return false;
+  for (let i = 0; i + k.length <= h.length; i++){
+    let ok = true;
+    for (let j = 0; j < k.length; j++){ if (h[i+j] !== k[j]){ ok = false; break; } }
+    if (ok) return true;
+  }
+  return false;
+}
+function wordMatch(text, kw){
+  const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp("(^|[^a-z0-9])" + escaped + "($|[^a-z0-9])", "i").test(text);
+}
+function keywordMatches(title, host, kw){
+  return hostHasKeyword(host, kw) || wordMatch(title, kw);
+}
+
+function guessCategory(title, url, workTerm){
+  const t = (title || "").toLowerCase();
+  const host = hostOf(url);
+
+  if (workTerm){
+    const w = workTerm.trim().toLowerCase();
+    if (w && keywordMatches(t, host, w)) return "Work";
+  }
+  for (const [cat, words] of CATEGORY_RULES){
+    for (const word of words){
+      if (keywordMatches(t, host, word)) return cat;
+    }
+  }
+  return "Personal";
+}
+
+/* --- CSV parsing (RFC 4180-ish: quotes, doubled quotes, embedded newlines) --- */
+function detectDelimiter(text){
+  // Excel on a UK machine often writes semicolons; exports elsewhere use tabs.
+  const firstLine = text.split(/\r?\n/, 1)[0] || "";
+  let best = ",", bestCount = -1;
+  [",", ";", "\t", "|"].forEach(d => {
+    let count = 0, inQ = false;
+    for (let i = 0; i < firstLine.length; i++){
+      const c = firstLine[i];
+      if (c === '"') inQ = !inQ;
+      else if (c === d && !inQ) count++;
+    }
+    if (count > bestCount){ best = d; bestCount = count; }
+  });
+  return best;
+}
+
+function parseCSV(text){
+  text = text.replace(/^\uFEFF/, "");            // strip Excel's BOM
+  const delim = detectDelimiter(text);
+  const rows = [];
+  let row = [], field = "", inQ = false, i = 0;
+
+  while (i < text.length){
+    const c = text[i];
+    if (inQ){
+      if (c === '"'){
+        if (text[i+1] === '"'){ field += '"'; i += 2; continue; }
+        inQ = false; i++; continue;
+      }
+      field += c; i++; continue;
+    }
+    if (c === '"'){ inQ = true; i++; continue; }
+    if (c === delim){ row.push(field); field = ""; i++; continue; }
+    if (c === "\r"){ i++; continue; }
+    if (c === "\n"){ row.push(field); rows.push(row); row = []; field = ""; i++; continue; }
+    field += c; i++;
+  }
+  if (field !== "" || row.length){ row.push(field); rows.push(row); }
+
+  return rows
+    .map(r => r.map(v => v.trim()))
+    .filter(r => r.some(v => v !== ""));         // drop blank lines
+}
+
+function normHeader(s){
+  return String(s).toLowerCase().replace(/[_\-]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function guessMapping(headers){
+  const norm = headers.map(normHeader);
+  const map = {};
+  const used = new Set();                        // one column, one field
+  IMPORT_FIELDS.forEach(([field]) => { map[field] = -1; });
+
+  // Pass 1 — exact header matches, which are never ambiguous.
+  IMPORT_FIELDS.forEach(([field]) => {
+    const aliases = HEADER_ALIASES[field].map(normHeader);
+    const idx = norm.findIndex((h, i) => !used.has(i) && aliases.includes(h));
+    if (idx !== -1){ map[field] = idx; used.add(idx); }
+  });
+
+  // Pass 2 — substring matches, longest alias wins. Without the "longest"
+  // rule, Bitwarden's "login_uri" swallows username via the alias "login"
+  // and every imported username comes from the wrong column.
+  IMPORT_FIELDS.forEach(([field]) => {
+    if (map[field] !== -1) return;
+    const aliases = HEADER_ALIASES[field].map(normHeader);
+    let bestIdx = -1, bestLen = 0;
+    norm.forEach((h, i) => {
+      if (used.has(i)) return;
+      aliases.forEach(a => {
+        if (h.includes(a) && a.length > bestLen){ bestLen = a.length; bestIdx = i; }
+      });
+    });
+    if (bestIdx !== -1){ map[field] = bestIdx; used.add(bestIdx); }
+  });
+
+  return map;                                    // -1 = not present
+}
+
+const SECRETISH = /pin|code|secret|security|answer|memorable|otp|totp|2fa|recovery|passphrase|cvv|sort code/i;
+const truthy = v => /^(1|y|yes|true|t|star|fav|favourite|favorite|x|✓|★)$/i.test(String(v).trim());
+
+/* --- matching key for reconciliation ---------------------------------
+ * Exports from a phone, a browser and a spreadsheet name the same account
+ * three different ways ("NatWest", "NatWest Online Banking", "natwest.com"),
+ * so titles are useless as a key. Match on registrable domain + username,
+ * falling back to a squashed title when there's no URL. */
+function siteKey(url, title){
+  const host = hostOf(url).replace(/^www\./, "");
+  if (host){
+    const labels = host.split(".").filter(Boolean);
+    if (labels.length > 2 && /^(co|org|ac|gov|net|me|ltd|plc|sch)$/.test(labels[labels.length - 2])){
+      return labels.slice(-3).join(".");
+    }
+    if (labels.length > 1) return labels.slice(-2).join(".");
+    return labels.join(".");
+  }
+  return (title || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+/* Two passes, because the same account is described differently by every
+ * source. A browser export has a URL and a terse title ("natwest.com"); a
+ * hand-typed spreadsheet row has a long title and no URL at all
+ * ("NatWest Online Banking"). Domain matching alone misses that pair.
+ *
+ *   strong — same registrable domain + username, or same squashed title +
+ *            username. Safe to merge silently when the password matches.
+ *   fuzzy  — same username, and one side's domain root is a prefix of the
+ *            other's title ("natwest" -> "natwestonlinebanking"). Never
+ *            merged silently unless the passwords are identical; otherwise
+ *            it goes to the user, who can still choose "keep both".
+ */
+function squashTitle(t){
+  return (t || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+function keySetsFor(en){
+  const user = (en.username || "").trim().toLowerCase();
+  const host = hostOf(en.url).replace(/^www\./, "");
+  const domain = host ? siteKey(en.url, en.title) : "";
+  const root = domain ? domain.split(".")[0] : "";
+  const title = squashTitle(en.title);
+  const strong = new Set();
+  if (domain) strong.add("d:" + domain + "|" + user);
+  if (title)  strong.add("t:" + title + "|" + user);
+  return { strong, root, title, user, domain };
+}
+function entriesMatch(a, b){
+  for (const k of a.strong) if (b.strong.has(k)) return "strong";
+  if (a.user !== b.user) return null;
+  if (a.root && b.root && a.root === b.root) return "fuzzy";
+  if (a.root && a.root.length >= 4 && b.title.startsWith(a.root)) return "fuzzy";
+  if (b.root && b.root.length >= 4 && a.title.startsWith(b.root)) return "fuzzy";
+  return null;
+}
+function reconcileLabel(keys){
+  return (keys.domain || keys.title || "(no site)") + "  ·  " + (keys.user || "(no username)");
+}
+
+// Same account, and nothing meaningful differs -> collapse silently.
+function sameSecret(a, b){
+  return (a.password || "") === (b.password || "");
+}
+
+function parseWhen(v){
+  if (!v) return 0;
+  const t = Date.parse(v);
+  return isNaN(t) ? 0 : t;
+}
+
+/* Merge an imported row into an entry already in the vault: keep the
+ * existing id (so favourites/tags built up in the app survive), take the
+ * incoming secret, and union the additive fields rather than dropping any. */
+function mergeEntries(existing, incoming, recordOld){
+  const merged = Object.assign({}, existing);
+  const oldPassword = existing.password || "";
+  ["title","username","password","url","notes","category"].forEach(f => {
+    if (incoming[f]) merged[f] = incoming[f];
+  });
+  merged.tags = (existing.tags || []).slice();
+  (incoming.tags || []).forEach(t => { if (!merged.tags.includes(t)) merged.tags.push(t); });
+  merged.favourite = !!(existing.favourite || incoming.favourite);
+  merged.customFields = (existing.customFields || []).slice();
+  (incoming.customFields || []).forEach(cf => {
+    if (!merged.customFields.some(x => x.label === cf.label)) merged.customFields.push(cf);
+  });
+  if (recordOld && oldPassword && oldPassword !== merged.password){
+    merged.customFields.push({
+      label: "Previous password (" + new Date().toLocaleDateString('en-GB') + ")",
+      value: oldPassword, secret: true
+    });
+  }
+  return merged;
+}
+
+const importState = { headers: [], rows: [], map: {}, fileName: "", choices: {} };
+
+function openImportModal(){
+  if (isReadOnly()){ toast('Read-only right now.'); return; }
+  importState.headers = []; importState.rows = []; importState.map = {}; importState.choices = {};
+  el('importFile').value = '';
+  el('importError').textContent = '';
+  el('importStep2').classList.add('hidden');
+  el('btnDoImport').classList.add('hidden');
+  el('importModalBackdrop').classList.remove('hidden');
+}
+function closeImportModal(){
+  el('importModalBackdrop').classList.add('hidden');
+  importState.headers = []; importState.rows = []; importState.map = {}; importState.choices = {};
+  el('importFile').value = '';
+}
+el('btnImport').addEventListener('click', openImportModal);
+el('btnCancelImport').addEventListener('click', closeImportModal);
+el('importModalBackdrop').addEventListener('click', (e)=>{
+  if (e.target === el('importModalBackdrop')) closeImportModal();
+});
+
+el('importFile').addEventListener('change', async (e)=>{
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  el('importError').textContent = '';
+  let text;
+  try{ text = await file.text(); }
+  catch(err){ el('importError').textContent = 'Could not read that file.'; return; }
+
+  const rows = parseCSV(text);
+  if (rows.length < 2){
+    el('importError').textContent = 'That file has no data rows — expected a header row plus at least one entry.';
+    return;
+  }
+  importState.fileName = file.name;
+  importState.headers = rows[0];
+  importState.rows = rows.slice(1);
+  importState.map = guessMapping(importState.headers);
+
+  if (importState.map.title === -1 && importState.map.username === -1){
+    el('importError').textContent =
+      'Could not recognise any columns. Check the first row contains headers such as name, username, password.';
+  }
+  renderMapping();
+  refreshImportPreview();
+  el('importStep2').classList.remove('hidden');
+  el('btnDoImport').classList.remove('hidden');
+});
+
+function renderMapping(){
+  const grid = el('mapGrid');
+  grid.innerHTML = '';
+  IMPORT_FIELDS.forEach(([field, label]) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'map-row';
+    const span = document.createElement('span');
+    span.textContent = label;
+    wrap.appendChild(span);
+
+    const sel = document.createElement('select');
+    sel.dataset.field = field;
+    const none = document.createElement('option');
+    none.value = '-1';
+    none.textContent = '— not in file —';
+    sel.appendChild(none);
+    importState.headers.forEach((h, i) => {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = h || ('Column ' + (i + 1));
+      sel.appendChild(opt);
+    });
+    sel.value = String(importState.map[field]);
+    sel.addEventListener('change', ()=>{
+      importState.map[field] = parseInt(sel.value, 10);
+      refreshImportPreview();
+    });
+    wrap.appendChild(sel);
+    grid.appendChild(wrap);
+  });
+}
+
+['optAutoCat','optWorkCat','optTagImported','optExtraCF','optKeepOld'].forEach(id =>
+  el(id).addEventListener('change', refreshImportPreview));
+el('optWorkTerm').addEventListener('input', refreshImportPreview);
+el('optWorkTerm').addEventListener('click', e => e.stopPropagation());
+
+/* Turns the mapped CSV into buckets:
+ *   fresh     — nothing in the vault matches it, import as-is
+ *   identical — same account AND same password, collapse silently
+ *   conflicts — same account, different password: only these need a human
+ * A row can also collide with an earlier row in the same file, which is
+ * exactly what happens when a phone export and a browser export overlap. */
+function buildImportRows(){
+  const m = importState.map;
+  const autoCat = el('optAutoCat').checked;
+  const workTerm = el('optWorkCat').checked ? el('optWorkTerm').value : "";
+  const tagImported = el('optTagImported').checked;
+  const extraCF = el('optExtraCF').checked;
+
+  const mapped = new Set(Object.values(m).filter(i => i >= 0));
+  const cell = (row, idx) => (idx >= 0 && idx < row.length ? row[idx] : "");
+
+  const fresh = [], identical = [], conflicts = [], noName = [];
+  // Everything already known, plus rows accepted earlier in this same file.
+  const pool = state.entries.map(e => ({ entry: e, source: 'vault', keys: keySetsFor(e) }));
+
+  importState.rows.forEach((row, rowIndex) => {
+    const title = cell(row, m.title) || cell(row, m.url) || cell(row, m.username);
+    if (!title){ noName.push(rowIndex); return; }
+
+    const url = cell(row, m.url);
+    let category = cell(row, m.category);
+    if (!category && autoCat) category = guessCategory(title, url, workTerm);
+
+    const tags = [];
+    cell(row, m.tags).split(/[,;|]/).forEach(t => {
+      const clean = t.trim().replace(/\s+/g, '-').toLowerCase();
+      if (clean && !tags.includes(clean)) tags.push(clean);
+    });
+    if (tagImported && !tags.includes('imported')) tags.push('imported');
+
+    const customFields = [];
+    if (extraCF){
+      row.forEach((val, i) => {
+        if (mapped.has(i) || !val) return;
+        const label = importState.headers[i] || ('Column ' + (i + 1));
+        customFields.push({ label, value: val, secret: SECRETISH.test(label) });
+      });
+    }
+
+    const incoming = {
+      id: uid(),
+      title,
+      username: cell(row, m.username),
+      password: cell(row, m.password),
+      url,
+      notes: cell(row, m.notes),
+      category,
+      tags,
+      favourite: truthy(cell(row, m.favourite)),
+      customFields
+    };
+
+    const changedAt = parseWhen(cell(row, m.changed));
+    const keys = keySetsFor(incoming);
+
+    let prior = null, strength = null;
+    for (const candidate of pool){
+      const hit = entriesMatch(keys, candidate.keys);
+      if (hit === "strong"){ prior = candidate; strength = hit; break; }
+      if (hit === "fuzzy" && !prior){ prior = candidate; strength = hit; }
+    }
+
+    if (!prior){
+      pool.push({ entry: incoming, source: 'file', keys });
+      fresh.push(incoming);
+      return;
+    }
+    if (sameSecret(prior.entry, incoming)){
+      identical.push(incoming);
+      return;
+    }
+    conflicts.push({
+      id: "c" + rowIndex,
+      key: reconcileLabel(keys),
+      existing: prior.entry,
+      existingSource: prior.source,
+      strength,
+      incoming,
+      changedAt,
+      // Suggest the imported value only when the file says it is newer.
+      // Otherwise default to leaving what is already in the vault alone.
+      suggestion: changedAt > 0 ? "imported" : "existing"
+    });
+  });
+
+  return { fresh, identical, conflicts, noName };
+}
+
+function renderConflicts(conflicts){
+  const block = el('conflictBlock');
+  const list = el('conflictList');
+  list.innerHTML = '';
+  block.classList.toggle('hidden', conflicts.length === 0);
+  el('conflictCount').textContent = String(conflicts.length);
+  if (!conflicts.length) return;
+
+  conflicts.forEach(c => {
+    if (!importState.choices[c.id]) importState.choices[c.id] = c.suggestion;
+
+    const box = document.createElement('div');
+    box.className = 'conflict';
+
+    const head = document.createElement('div');
+    head.className = 'conflict-head';
+    head.textContent = c.incoming.title || c.existing.title || '(untitled)';
+    box.appendChild(head);
+
+    const key = document.createElement('div');
+    key.className = 'conflict-key';
+    key.textContent = c.key +
+      (c.existingSource === 'file' ? '   (both rows are in this file)' : '   (already in your vault)') +
+      (c.strength === 'fuzzy' ? '   — matched by name, check it is the same account' : '');
+    box.appendChild(key);
+
+    const opts = document.createElement('div');
+    opts.className = 'conflict-opts';
+
+    const choices = [
+      ['existing', c.existingSource === 'file' ? 'Keep the earlier row' : 'Keep what is in the vault',
+       c.existing.password, ''],
+      ['imported', 'Use the imported password', c.incoming.password,
+       c.changedAt ? 'file says changed ' + new Date(c.changedAt).toLocaleDateString('en-GB') : ''],
+      ['both', 'Keep both as separate entries', null, '']
+    ];
+
+    choices.forEach(([value, label, pw, note]) => {
+      const wrap = document.createElement('label');
+      const radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'conflict-' + c.id;
+      radio.value = value;
+      radio.checked = importState.choices[c.id] === value;
+      radio.addEventListener('change', ()=>{
+        importState.choices[c.id] = value;
+        refreshImportPreview();
+      });
+      wrap.appendChild(radio);
+
+      const text = document.createElement('span');
+      text.textContent = label;
+      if (pw !== null){
+        const val = document.createElement('span');
+        val.className = 'conflict-val';
+        val.textContent = '  ' + (pw ? dots(pw.length) : '(blank)');
+        text.appendChild(val);
+        if (pw){
+          const rev = document.createElement('button');
+          rev.type = 'button';
+          rev.className = 'cf-btn';
+          rev.textContent = '👁';
+          rev.title = 'Reveal';
+          rev.addEventListener('click', (e)=>{
+            e.preventDefault();
+            val.textContent = val.textContent.includes('•') ? '  ' + pw : '  ' + dots(pw.length);
+          });
+          text.appendChild(rev);
+        }
+      }
+      if (note){
+        const when = document.createElement('span');
+        when.className = 'conflict-when';
+        when.textContent = '  — ' + note;
+        text.appendChild(when);
+      }
+      wrap.appendChild(text);
+      opts.appendChild(wrap);
+    });
+
+    box.appendChild(opts);
+    list.appendChild(box);
+  });
+}
+
+function setAllChoices(value){
+  const { conflicts } = buildImportRows();
+  conflicts.forEach(c => { importState.choices[c.id] = value; });
+  refreshImportPreview();
+}
+el('btnAllExisting').addEventListener('click', ()=> setAllChoices('existing'));
+el('btnAllImported').addEventListener('click', ()=> setAllChoices('imported'));
+el('btnAllBoth').addEventListener('click', ()=> setAllChoices('both'));
+
+function refreshImportPreview(){
+  const { fresh, identical, conflicts, noName } = buildImportRows();
+
+  const table = el('previewTable');
+  table.innerHTML = '';
+  const head = document.createElement('tr');
+  ['Name','Username','Password','Category','Tags'].forEach(h => {
+    const th = document.createElement('th');
+    th.textContent = h;
+    head.appendChild(th);
+  });
+  table.appendChild(head);
+
+  fresh.slice(0, 6).forEach(en => {
+    const tr = document.createElement('tr');
+    [en.title, en.username || '—', en.password ? dots(en.password.length) : '—',
+     en.category || '—', (en.tags||[]).join(' ') || '—'].forEach(v => {
+      const td = document.createElement('td');
+      td.textContent = v;
+      tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  });
+
+  renderConflicts(conflicts);
+
+  const cats = {};
+  fresh.forEach(e => { if (e.category) cats[e.category] = (cats[e.category]||0) + 1; });
+  const catSummary = Object.keys(cats).sort().map(c => c + " (" + cats[c] + ")").join(", ");
+
+  const bits = ["<b>" + fresh.length + "</b> new"];
+  if (identical.length) bits.push("<b>" + identical.length + "</b> already identical, merged automatically");
+  if (conflicts.length) bits.push("<b>" + conflicts.length + "</b> needing a decision");
+  if (noName.length)    bits.push("<b>" + noName.length + "</b> skipped with no name");
+  let html = bits.join(" · ");
+  if (catSummary) html += "<br>Categories: " + catSummary;
+  if (fresh.length > 6) html += "<br>Showing the first 6 new entries.";
+  el('importSummary').innerHTML = html;
+  el('btnDoImport').disabled = (fresh.length + conflicts.length) === 0;
+}
+
+el('btnDoImport').addEventListener('click', ()=>{
+  if (isReadOnly()){ toast('Read-only right now.'); return; }
+  const { fresh, identical, conflicts } = buildImportRows();
+  if (!fresh.length && !conflicts.length) return;
+  const keepOld = el('optKeepOld').checked;
+
+  let added = 0, updated = 0, kept = 0;
+
+  state.entries = state.entries.concat(normaliseEntries(fresh));
+  added += fresh.length;
+
+  conflicts.forEach(c => {
+    const choice = importState.choices[c.id] || c.suggestion;
+    if (choice === 'existing'){ kept++; return; }
+
+    if (choice === 'both'){
+      const dup = Object.assign({}, c.incoming);
+      dup.title = (dup.title || '(untitled)') + ' (imported)';
+      state.entries = state.entries.concat(normaliseEntries([dup]));
+      added++;
+      return;
+    }
+
+    // 'imported' — merge onto whichever record we matched against
+    const target = state.entries.find(e => e.id === c.existing.id);
+    if (target){
+      Object.assign(target, normaliseEntries([mergeEntries(target, c.incoming, keepOld)])[0], { id: target.id });
+      updated++;
+    } else {
+      state.entries = state.entries.concat(normaliseEntries([c.incoming]));
+      added++;
+    }
+  });
+
+  markDirty(true);
+  closeImportModal();
+  renderFilters();
+  renderEntries();
+
+  const parts = [];
+  if (added)   parts.push(added + ' added');
+  if (updated) parts.push(updated + ' updated');
+  if (kept)    parts.push(kept + ' left as they were');
+  if (identical.length) parts.push(identical.length + ' identical');
+  toast('Import: ' + parts.join(', ') + ' — review, then press Save.');
+});
+
+el('btnTemplate').addEventListener('click', ()=>{
+  const csv = [
+    "name,username,password,url,notes,category,tags,favourite,PIN,memorable word",
+    '"NatWest Online Banking",nick@example.com,"pa55w0rd!",https://natwest.com,"Joint account",Banking,"2fa-enabled,shared-with-partner",yes,1234,"bluebird"',
+    '"Netflix",nick@example.com,"another-pw",https://netflix.com,,Subscriptions,shared-with-partner,no,,'
+  ].join("\r\n");
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'vault-import-template.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  toast('Template downloaded — leave columns you do not need blank.');
 });
 
 /* ================= settings screen ================= */
