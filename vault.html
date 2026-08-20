@@ -1,0 +1,1725 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<meta name="theme-color" content="#12141a">
+<meta name="referrer" content="no-referrer">
+<title>Vault</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<style>
+  :root{
+    --bg:#12141a; --panel:#181b23; --panel-2:#1f2330; --border:#2a2f3d;
+    --text:#e8eaf0; --text-dim:#9aa0b0; --accent:#6d8dff; --accent-dim:#3d4a80;
+    --danger:#ff6b6b; --ok:#4fd18a; --warn:#f0b23b; --mono:'SF Mono',Consolas,'Cascadia Code',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  #app{max-width:820px; margin:0 auto; padding:20px 16px 60px; min-height:100%;}
+  h1{font-size:1.15rem; font-weight:600; margin:0; letter-spacing:.2px;}
+  .sub{color:var(--text-dim); font-size:.85rem; margin-top:2px;}
+  .hidden{display:none !important;}
+  /* --- top bar --- */
+  .topbar{display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; gap:12px;}
+  .status-dot{width:8px; height:8px; border-radius:50%; background:var(--text-dim); display:inline-block; margin-right:6px; flex-shrink:0;}
+  .status-dot.saved{background:var(--ok);}
+  .status-dot.dirty{background:var(--warn);}
+  .status-dot.offline{background:var(--text-dim);}
+  .status-dot.error{background:var(--danger);}
+  .status-line{font-size:.78rem; color:var(--text-dim); display:flex; align-items:center; margin-top:3px;}
+  /* --- buttons --- */
+  button{
+    font-family:inherit; font-size:.85rem; border-radius:8px; border:1px solid var(--border);
+    background:var(--panel-2); color:var(--text); padding:8px 13px; cursor:pointer;
+    transition:background .12s, border-color .12s;
+  }
+  button:hover{background:#252a38;}
+  button:active{transform:translateY(1px);}
+  button.primary{background:var(--accent); border-color:var(--accent); color:#0c0e14; font-weight:600;}
+  button.primary:hover{background:#7f9dff;}
+  button.danger{background:transparent; border-color:var(--danger); color:var(--danger);}
+  button.danger:hover{background:rgba(255,107,107,.1);}
+  button.ghost{background:transparent; border-color:transparent; color:var(--text-dim); padding:6px 8px;}
+  button.ghost:hover{background:var(--panel-2); color:var(--text);}
+  button:disabled{opacity:.4; cursor:not-allowed;}
+  button:disabled:hover{background:var(--panel-2);}
+  button.icon{padding:7px 9px; font-size:.95rem; line-height:1;}
+  .btn-row{display:flex; gap:8px; flex-wrap:wrap;}
+  /* --- cards / panels --- */
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:20px;}
+  .center-wrap{display:flex; align-items:center; justify-content:center; min-height:70vh;}
+  .lock-card{width:100%; max-width:420px;}
+  .lock-icon{font-size:2rem; text-align:center; margin-bottom:6px;}
+  input[type=password], input[type=text], input[type=number], input[type=url], textarea{
+    width:100%; background:var(--panel-2); border:1px solid var(--border); color:var(--text);
+    border-radius:8px; padding:10px 12px; font-size:.92rem; font-family:inherit; margin-top:6px;
+  }
+  input:focus, textarea:focus{outline:none; border-color:var(--accent);}
+  textarea{resize:vertical; min-height:60px;}
+  label{font-size:.78rem; color:var(--text-dim); display:block; margin-top:12px;}
+  .field-mono{font-family:var(--mono);}
+  .error-msg{color:var(--danger); font-size:.82rem; margin-top:10px; min-height:1em; line-height:1.4;}
+  .hint{color:var(--text-dim); font-size:.75rem; margin-top:6px; line-height:1.5;}
+  .strength-bar{height:5px; border-radius:3px; background:var(--panel-2); margin-top:8px; overflow:hidden;}
+  .strength-fill{height:100%; width:0%; background:var(--danger); transition:width .15s, background .15s;}
+  /* --- banners --- */
+  .banner{
+    background:#26304a; border:1px solid #3a4870; color:#b9c6f5; font-size:.8rem;
+    border-radius:10px; padding:10px 14px; margin-bottom:16px; line-height:1.5;
+  }
+  .banner.warn{background:#3a2f18; border-color:#6b5320; color:#f0cd8a;}
+  .banner.err{background:#3a1f22; border-color:#6d2f35; color:#ffb0b0;}
+  .banner .banner-actions{margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;}
+  .banner button{font-size:.78rem; padding:5px 10px;}
+  /* --- search + filters --- */
+  .search-row{display:flex; gap:8px; margin-bottom:14px;}
+  .search-row input{flex:1; margin-top:0;}
+  .filter-block{margin-bottom:16px;}
+  .filter-label{font-size:.72rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:.05em; margin-bottom:6px;}
+  .pill-row{display:flex; gap:6px; flex-wrap:wrap;}
+  .pill{
+    font-size:.78rem; padding:6px 12px; border-radius:999px; border:1px solid var(--border);
+    background:var(--panel-2); color:var(--text-dim); cursor:pointer; user-select:none;
+  }
+  .pill:hover{color:var(--text);}
+  .pill.active{background:var(--accent-dim); border-color:var(--accent); color:#cdd9ff;}
+  .tag-chip{
+    font-size:.72rem; padding:3px 9px; border-radius:999px; background:#232840; color:#9db3ff;
+    border:1px solid #313a5e; cursor:pointer; user-select:none;
+  }
+  .tag-chip.active{background:var(--accent); color:#0c0e14; border-color:var(--accent);}
+  /* --- section headers --- */
+  .section-title{
+    font-size:.78rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em;
+    margin:22px 0 10px; display:flex; align-items:center; gap:6px;
+  }
+  /* --- entry cards --- */
+  .entry{
+    background:var(--panel); border:1px solid var(--border); border-radius:12px;
+    padding:16px 18px; margin-bottom:10px;
+  }
+  .entry-top{display:flex; align-items:flex-start; justify-content:space-between; gap:10px;}
+  .entry-title-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;}
+  .entry-title{font-weight:600; font-size:1rem; word-break:break-word;}
+  .star{color:var(--warn); font-size:1rem; cursor:pointer; user-select:none; line-height:1;}
+  .star.off{color:#3c4152;}
+  .star.locked{cursor:default;}
+  .cat-badge{
+    font-size:.7rem; padding:3px 9px; border-radius:6px; background:#20304f; color:#7fb0ff;
+    border:1px solid #2c4470; white-space:nowrap; cursor:pointer;
+  }
+  .entry-detail{
+    color:var(--text-dim); font-size:.82rem; margin-top:6px; font-family:var(--mono);
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  }
+  .entry-detail .pw-dots{letter-spacing:2px;}
+  .entry-detail .reveal{
+    background:transparent; border:none; color:var(--text-dim); cursor:pointer;
+    padding:0 2px; font-size:.85rem; line-height:1;
+  }
+  .entry-detail .reveal:hover{background:transparent; color:var(--text);}
+  .entry-url{color:var(--accent); text-decoration:none; font-size:.78rem;}
+  .entry-url:hover{text-decoration:underline;}
+  .entry-notes{
+    color:var(--text-dim); font-size:.8rem; margin-top:8px; white-space:pre-wrap;
+    word-break:break-word; line-height:1.5;
+  }
+  .tag-row{display:flex; gap:5px; flex-wrap:wrap; margin-top:10px;}
+  .custom-fields{margin-top:10px; padding-top:10px; border-top:1px dashed var(--border); display:flex; flex-direction:column; gap:5px;}
+  .cf-row{display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:.8rem;}
+  .cf-label{color:var(--text-dim); flex-shrink:0;}
+  .cf-right{display:flex; align-items:center; gap:6px; min-width:0;}
+  .cf-value{font-family:var(--mono); color:var(--text); word-break:break-all;}
+  .cf-btn{background:transparent; border:none; color:var(--text-dim); cursor:pointer; padding:0 2px; font-size:.85rem; line-height:1;}
+  .cf-btn:hover{background:transparent; color:var(--text);}
+  .entry-actions{display:flex; gap:4px; flex-shrink:0;}
+  .entry-actions button{padding:6px 9px; font-size:.85rem;}
+  .empty-state{text-align:center; color:var(--text-dim); padding:50px 20px; font-size:.9rem;}
+  /* --- modal --- */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(0,0,0,.55); display:flex; align-items:flex-start;
+    justify-content:center; padding:30px 16px; overflow-y:auto; z-index:50;
+  }
+  .modal{background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:22px; width:100%; max-width:460px; margin-bottom:40px;}
+  .modal h2{margin:0 0 4px; font-size:1.05rem;}
+  .pw-row{display:flex; gap:6px; margin-top:6px;}
+  .pw-row input{margin-top:0; flex:1; min-width:0;}
+  .gen-panel{background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:12px; margin-top:10px;}
+  .gen-row{display:flex; align-items:center; justify-content:space-between; margin-top:0; font-size:.82rem; gap:10px;}
+  .gen-opts{display:flex; flex-wrap:wrap; gap:10px; margin-top:8px; font-size:.8rem; color:var(--text-dim);}
+  .gen-opts label{display:flex; align-items:center; gap:5px; margin:0; color:var(--text);}
+  .gen-opts input[type=checkbox]{margin:0;}
+  .modal-actions{display:flex; justify-content:space-between; align-items:center; margin-top:22px; gap:8px;}
+  .fav-toggle{display:flex; align-items:center; gap:8px; margin-top:14px; cursor:pointer; user-select:none; font-size:.85rem;}
+  .fav-toggle .star{font-size:1.15rem;}
+  /* tag input */
+  .tag-input-wrap{
+    background:var(--panel-2); border:1px solid var(--border); border-radius:8px;
+    padding:7px 8px; margin-top:6px; display:flex; flex-wrap:wrap; gap:5px; align-items:center;
+  }
+  .tag-input-wrap input{
+    flex:1; min-width:110px; background:transparent; border:none; margin:0; padding:3px 2px; font-size:.85rem;
+  }
+  .tag-input-wrap input:focus{outline:none; border:none;}
+  .tag-edit{
+    font-size:.72rem; padding:3px 6px 3px 9px; border-radius:999px; background:#232840;
+    color:#9db3ff; border:1px solid #313a5e; display:flex; align-items:center; gap:5px;
+  }
+  .tag-edit button{background:transparent; border:none; color:#9db3ff; cursor:pointer; padding:0; font-size:.8rem; line-height:1;}
+  .tag-edit button:hover{background:transparent; color:#fff;}
+  /* custom field editor rows */
+  .cf-edit-list{display:flex; flex-direction:column; gap:8px; margin-top:8px;}
+  .cf-edit{
+    background:var(--panel-2); border:1px solid var(--border); border-radius:10px; padding:10px;
+    display:flex; flex-direction:column; gap:6px;
+  }
+  .cf-edit .cf-edit-top{display:flex; gap:6px;}
+  .cf-edit input[type=text]{margin-top:0;}
+  .cf-edit .cf-edit-bottom{display:flex; align-items:center; justify-content:space-between; font-size:.78rem; color:var(--text-dim);}
+  .cf-edit .cf-edit-bottom label{margin:0; display:flex; align-items:center; gap:6px; color:var(--text);}
+  /* --- toast --- */
+  #toast{
+    position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px);
+    background:#232838; border:1px solid var(--border); color:var(--text); padding:10px 18px;
+    border-radius:10px; font-size:.85rem; opacity:0; transition:opacity .2s, transform .2s;
+    pointer-events:none; z-index:100; max-width:90vw; text-align:center;
+  }
+  #toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  @media (max-width:480px){
+    .entry-actions button{padding:6px 7px;}
+    .topbar{gap:8px;}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ SETUP / SETTINGS SCREEN ============ -->
+  <div id="setupScreen" class="center-wrap hidden">
+    <div class="card lock-card">
+      <div class="lock-icon">⚙️</div>
+      <h1 style="text-align:center;">GitHub sync setup</h1>
+      <p class="sub" style="text-align:center;">Where the encrypted vault file lives.</p>
+
+      <label for="cfgOwner">Repo owner</label>
+      <input type="text" id="cfgOwner" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-github-username">
+
+      <label for="cfgRepo">Private repo name</label>
+      <input type="text" id="cfgRepo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-private-data-repo">
+
+      <label for="cfgPath">File path in that repo</label>
+      <input type="text" id="cfgPath" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="vault.json">
+
+      <label for="cfgToken">Fine-grained access token</label>
+      <input type="password" id="cfgToken" class="field-mono" autocomplete="off" placeholder="github_pat_…">
+      <p class="hint">
+        Scope it to that one private repo, <b>Contents: read and write</b>, nothing else.
+      </p>
+      <p class="hint">
+        <b>What this token does and doesn't protect.</b> It lets this device read and
+        overwrite the <i>encrypted</i> file. It does not unlock your entries — those are
+        encrypted with your master password, which is never stored and never sent anywhere.
+        Someone holding the token could read or overwrite the ciphertext, but could not read
+        your passwords.
+      </p>
+      <p class="hint">
+        The token is kept in this browser's local storage on this device only, and is sent
+        only to <span class="field-mono">api.github.com</span> over HTTPS.
+      </p>
+
+      <div class="error-msg" id="cfgError"></div>
+      <div class="btn-row" style="margin-top:6px; justify-content:center;">
+        <button class="primary" id="btnCfgSave">Save settings</button>
+        <button class="ghost" id="btnCfgCancel">Cancel</button>
+        <button class="danger" id="btnCfgForget">Forget token</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ LOCK SCREEN ============ -->
+  <div id="lockScreen" class="center-wrap hidden">
+    <div class="card lock-card">
+      <div class="lock-icon">🔒</div>
+      <h1 style="text-align:center;">Vault</h1>
+      <p class="sub" style="text-align:center;" id="lockSub">Client-side encrypted. Synced to your private repo.</p>
+
+      <div id="lockBannerSlot"></div>
+
+      <!-- loading -->
+      <div id="loadingState" class="hidden">
+        <p class="sub" style="text-align:center; margin-top:18px;">Fetching vault from GitHub…</p>
+      </div>
+
+      <!-- existing vault: unlock -->
+      <div id="unlockState" class="hidden">
+        <label for="unlockPassword">Master password</label>
+        <input type="password" id="unlockPassword" autocomplete="current-password">
+        <div class="error-msg" id="unlockError"></div>
+        <div class="btn-row" style="margin-top:4px; justify-content:center;">
+          <button class="primary" id="btnUnlock">Unlock</button>
+          <button class="ghost" id="btnReloadRemote">Reload</button>
+          <button class="ghost" id="btnLockSettings">Settings</button>
+        </div>
+      </div>
+
+      <!-- no vault file yet: create -->
+      <div id="createState" class="hidden">
+        <p class="sub" style="text-align:center; margin-top:16px;" id="createIntro">
+          No vault file found in that repo yet. Create one.
+        </p>
+        <label for="createPassword">Choose a master password</label>
+        <input type="password" id="createPassword" autocomplete="new-password">
+        <div class="strength-bar"><div class="strength-fill" id="createStrengthFill"></div></div>
+        <label for="createPassword2">Confirm master password</label>
+        <input type="password" id="createPassword2" autocomplete="new-password">
+        <div class="error-msg" id="createError"></div>
+        <p class="hint">There is no recovery option. If you forget this password, the vault
+          cannot be decrypted — by anyone, including me.</p>
+        <div class="btn-row" style="margin-top:10px; justify-content:center;">
+          <button class="primary" id="btnCreateConfirm">Create vault</button>
+          <button class="ghost" id="btnCreateSettings">Settings</button>
+        </div>
+      </div>
+
+      <!-- fetch failed and no cache -->
+      <div id="loadErrorState" class="hidden">
+        <div class="error-msg" id="loadErrorText" style="text-align:center;"></div>
+        <div class="btn-row" style="margin-top:10px; justify-content:center;">
+          <button class="primary" id="btnRetryLoad">Try again</button>
+          <button class="ghost" id="btnErrorSettings">Settings</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MAIN SCREEN ============ -->
+  <div id="mainScreen" class="hidden">
+    <div class="topbar">
+      <div style="min-width:0;">
+        <h1>Vault</h1>
+        <div class="status-line"><span class="status-dot" id="statusDot"></span><span id="statusText">All changes saved</span></div>
+      </div>
+      <div class="btn-row">
+        <button id="btnSave" title="Save to GitHub">💾 Save</button>
+        <button class="icon ghost" id="btnReload" title="Reload from GitHub">⟳</button>
+        <button class="icon ghost" id="btnSettings" title="Settings">⚙️</button>
+        <button class="icon ghost" id="btnLock" title="Lock">🔒</button>
+      </div>
+    </div>
+
+    <div id="mainBannerSlot"></div>
+
+    <div class="search-row">
+      <input type="text" id="searchBox" placeholder="Search entries…" autocomplete="off">
+      <button class="primary" id="btnAddEntry">+ Add</button>
+    </div>
+
+    <div class="filter-block" id="catBlock">
+      <div class="filter-label">Category</div>
+      <div class="pill-row" id="catRow"></div>
+    </div>
+
+    <div class="filter-block hidden" id="tagBlock">
+      <div class="filter-label">Tags</div>
+      <div class="pill-row" id="tagRow"></div>
+    </div>
+
+    <div class="section-title hidden" id="favTitle">⭐ Favourites</div>
+    <div id="favList"></div>
+
+    <div class="section-title hidden" id="allTitle">All entries</div>
+    <div id="entryList"></div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<!-- ============ ENTRY MODAL ============ -->
+<div class="modal-backdrop hidden" id="entryModalBackdrop">
+  <div class="modal">
+    <h2 id="entryModalTitle">Add entry</h2>
+
+    <label for="fTitle">Name / site</label>
+    <input type="text" id="fTitle" placeholder="e.g. NatWest Online Banking">
+
+    <label for="fUsername">Username / email</label>
+    <input type="text" id="fUsername" autocomplete="off" autocapitalize="off" spellcheck="false">
+
+    <label for="fPassword">Password</label>
+    <div class="pw-row">
+      <input type="password" id="fPassword" class="field-mono" autocomplete="new-password">
+      <button class="icon ghost" id="btnTogglePw" title="Show/hide" type="button">👁</button>
+      <button class="icon ghost" id="btnGenToggle" title="Generate" type="button">🎲</button>
+    </div>
+    <div class="strength-bar"><div class="strength-fill" id="fStrengthFill"></div></div>
+    <div class="gen-panel hidden" id="genPanel">
+      <div class="gen-row">
+        <span>Length: <b id="genLenVal">20</b></span>
+        <input type="range" id="genLen" min="8" max="64" value="20" style="width:150px;">
+      </div>
+      <div class="gen-opts">
+        <label><input type="checkbox" id="genUpper" checked> A-Z</label>
+        <label><input type="checkbox" id="genLower" checked> a-z</label>
+        <label><input type="checkbox" id="genDigits" checked> 0-9</label>
+        <label><input type="checkbox" id="genSymbols" checked> !@#$</label>
+        <label><input type="checkbox" id="genAmbig"> exclude look-alikes (l1IO0)</label>
+      </div>
+      <div class="btn-row" style="margin-top:10px;">
+        <button id="btnGenerate" type="button">Generate</button>
+      </div>
+    </div>
+
+    <label for="fCategory">Category</label>
+    <input type="text" id="fCategory" list="catSuggestions" autocomplete="off" placeholder="e.g. Banking — type to reuse or create">
+    <datalist id="catSuggestions"></datalist>
+
+    <label for="fTagInput">Tags</label>
+    <div class="tag-input-wrap" id="tagInputWrap">
+      <input type="text" id="fTagInput" placeholder="type a tag, press Enter" autocomplete="off" autocapitalize="off" spellcheck="false">
+    </div>
+
+    <label for="fUrl">URL <span style="color:var(--text-dim); font-weight:400;">(optional)</span></label>
+    <input type="url" id="fUrl" placeholder="https://">
+
+    <label for="fNotes">Notes <span style="color:var(--text-dim); font-weight:400;">(optional)</span></label>
+    <textarea id="fNotes"></textarea>
+
+    <label>Custom fields</label>
+    <div class="cf-edit-list" id="cfEditList"></div>
+    <div class="btn-row" style="margin-top:8px;">
+      <button id="btnAddCustomField" type="button">+ Add custom field</button>
+    </div>
+
+    <div class="fav-toggle" id="favToggle">
+      <span class="star off" id="favStar">☆</span><span id="favLabel">Not a favourite</span>
+    </div>
+
+    <div class="error-msg" id="entryError"></div>
+
+    <div class="modal-actions">
+      <button class="danger hidden" id="btnDeleteEntry" type="button">Delete</button>
+      <div class="btn-row" style="margin-left:auto;">
+        <button class="ghost" id="btnCancelEntry" type="button">Cancel</button>
+        <button class="primary" id="btnSaveEntry" type="button">Save entry</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =====================================================================
+ * Vault — client-side encrypted password manager.
+ *
+ * Crypto helpers, password generator, strength estimator, clipboard
+ * auto-clear and the auto-lock timer are ported as-is from the original
+ * prototype. The storage layer (GitHub Contents API + localStorage
+ * offline cache) and the category/tag/favourite/custom-field UI are new.
+ * ===================================================================== */
+
+/* ================= crypto helpers (ported as-is) ================= */
+const PBKDF2_ITERATIONS = 250000;
+
+function bufToB64(buf){
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i=0;i<bytes.byteLength;i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function b64ToBuf(b64){
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+function randomBytes(n){
+  const a = new Uint8Array(n);
+  crypto.getRandomValues(a);
+  return a;
+}
+
+async function deriveKey(password, saltBytes, iterations){
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey(
+    "raw", enc.encode(password), {name:"PBKDF2"}, false, ["deriveKey"]
+  );
+  return crypto.subtle.deriveKey(
+    {name:"PBKDF2", salt: saltBytes, iterations: iterations, hash:"SHA-256"},
+    baseKey,
+    {name:"AES-GCM", length:256},
+    false,
+    ["encrypt","decrypt"]
+  );
+}
+
+async function encryptVault(key, dataObj){
+  const iv = randomBytes(12);
+  const enc = new TextEncoder();
+  const plaintext = enc.encode(JSON.stringify(dataObj));
+  const ciphertext = await crypto.subtle.encrypt({name:"AES-GCM", iv}, key, plaintext);
+  return { iv: bufToB64(iv), ciphertext: bufToB64(ciphertext) };
+}
+
+async function decryptVault(key, ivB64, ciphertextB64){
+  const iv = new Uint8Array(b64ToBuf(ivB64));
+  const ciphertext = b64ToBuf(ciphertextB64);
+  const plainBuf = await crypto.subtle.decrypt({name:"AES-GCM", iv}, key, ciphertext);
+  const dec = new TextDecoder();
+  return JSON.parse(dec.decode(plainBuf));
+}
+
+function estimatePasswordStrength(pw){
+  // Rough entropy estimate for a UI hint only — not a security control.
+  let pool = 0;
+  if (/[a-z]/.test(pw)) pool += 26;
+  if (/[A-Z]/.test(pw)) pool += 26;
+  if (/[0-9]/.test(pw)) pool += 10;
+  if (/[^a-zA-Z0-9]/.test(pw)) pool += 32;
+  if (pool === 0 || pw.length === 0) return 0;
+  const bits = pw.length * Math.log2(pool);
+  return Math.max(0, Math.min(100, Math.round((bits / 80) * 100)));
+}
+
+/* ========== password generator (rejection sampling, unbiased) ========== */
+function genPassword(length, opts){
+  let chars = "";
+  const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const lower = "abcdefghijklmnopqrstuvwxyz";
+  const digits = "0123456789";
+  const symbols = "!@#$%^&*()-_=+[]{};:,.<>/?";
+  const ambiguous = "l1IO0";
+  if (opts.upper) chars += upper;
+  if (opts.lower) chars += lower;
+  if (opts.digits) chars += digits;
+  if (opts.symbols) chars += symbols;
+  if (opts.excludeAmbiguous) {
+    chars = chars.split("").filter(c => !ambiguous.includes(c)).join("");
+  }
+  if (chars.length === 0) chars = lower;
+
+  const max = 256;
+  const limit = max - (max % chars.length);
+  let out = "";
+  while (out.length < length) {
+    const r = randomBytes(1)[0];
+    if (r < limit) out += chars[r % chars.length];
+  }
+  return out;
+}
+
+/* ================= UTF-8 <-> base64 text helpers ================= */
+function textToB64(str){
+  return bufToB64(new TextEncoder().encode(str));
+}
+function b64ToText(b64){
+  // GitHub returns base64 with embedded newlines — strip whitespace first.
+  return new TextDecoder().decode(new Uint8Array(b64ToBuf(String(b64).replace(/\s/g, ""))));
+}
+
+/* ================= state ================= */
+const CFG_KEY   = "vault.github.config.v1";
+const CACHE_KEY = "vault.cache.v1";
+const LOCK_TIMEOUT_MS = 10 * 60 * 1000; // auto-lock after 10 min idle
+const CLIPBOARD_CLEAR_MS = 20 * 1000;
+
+const state = {
+  cfg: null,             // {owner, repo, path, token}
+  key: null,             // CryptoKey — session only, never persisted
+  salt: null,            // base64 string
+  iterations: PBKDF2_ITERATIONS,
+  entries: [],           // decrypted entries
+  sha: null,             // GitHub blob sha of the version we loaded
+  remoteFile: null,      // parsed encrypted file object awaiting unlock
+  mode: "online",        // 'online' | 'offline' | 'new'
+  conflict: false,       // remote changed under us — save blocked until reload
+  backOnline: false,     // was offline, network returned — offer a reload
+  cachedAt: null,        // timestamp of the offline cache in use
+  dirty: false,
+  editingEntryId: null,
+  modalTags: [],
+  modalFavourite: false,
+  lockTimer: null,
+  clipboardTimer: null,
+  returnScreen: null,
+  search: "",
+  catFilter: "All",
+  tagFilter: new Set(),
+  revealed: new Set()    // "entryId" / "entryId::cfIndex" currently revealed
+};
+
+const el = id => document.getElementById(id);
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+function toast(msg){
+  const t = el('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=> t.classList.remove('show'), 2400);
+}
+
+/* ================= screens ================= */
+function showScreen(name){
+  ['setupScreen','lockScreen','mainScreen'].forEach(s =>
+    el(s).classList.toggle('hidden', s !== name)
+  );
+}
+function showLockSubState(which){
+  ['loadingState','unlockState','createState','loadErrorState'].forEach(s =>
+    el(s).classList.toggle('hidden', s !== which)
+  );
+}
+
+/* ================= config (localStorage) ================= */
+function loadConfig(){
+  try{
+    const raw = localStorage.getItem(CFG_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    if (!c || !c.owner || !c.repo || !c.token) return null;
+    c.path = c.path || "vault.json";
+    return c;
+  } catch(e){ return null; }
+}
+function saveConfig(cfg){
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+}
+function clearConfig(){
+  localStorage.removeItem(CFG_KEY);
+}
+
+/* ================= offline cache (localStorage) ================= */
+function readCache(){
+  try{
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    if (!c || !c.file) return null;
+    return c;
+  } catch(e){ return null; }
+}
+function writeCache(fileText, sha){
+  try{
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      fetchedAt: Date.now(), sha: sha || null, file: fileText
+    }));
+  } catch(e){ /* quota or private mode — cache is best-effort only */ }
+}
+
+/* ================= GitHub Contents API =================
+ * The token goes in the Authorization header only — never in a URL,
+ * never in a log line, never in a message shown to the user.
+ */
+function ghContentsUrl(){
+  const c = state.cfg;
+  const path = c.path.split("/").filter(Boolean).map(encodeURIComponent).join("/");
+  return "https://api.github.com/repos/" +
+    encodeURIComponent(c.owner) + "/" + encodeURIComponent(c.repo) +
+    "/contents/" + path;
+}
+function ghHeaders(){
+  return {
+    "Authorization": "Bearer " + state.cfg.token,
+    "Accept": "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+}
+
+// Human-readable, token-free description of a failed GitHub response.
+function ghErrorMessage(status){
+  if (status === 401) return "GitHub rejected the token (401). Check it hasn't expired, then re-enter it in Settings.";
+  if (status === 403) return "GitHub refused the request (403). The token may lack Contents: read/write on this repo, or you've hit a rate limit.";
+  if (status === 404) return "Repo or file not found (404). Check the owner, repo name and file path in Settings — and that the token is scoped to that repo.";
+  if (status === 409 || status === 422) return "The vault changed in GitHub since you loaded it.";
+  if (status >= 500) return "GitHub is having problems (" + status + "). Try again shortly.";
+  return "GitHub returned an unexpected response (" + status + ").";
+}
+
+/* Fetches the encrypted file. Resolves to a result object rather than
+ * throwing, so every caller handles offline/404/error the same way. */
+async function fetchRemote(){
+  let res;
+  try{
+    res = await fetch(ghContentsUrl(), { headers: ghHeaders(), cache: "no-store" });
+  } catch(e){
+    return { kind: "network" };            // offline / DNS / blocked
+  }
+  if (res.status === 404) return { kind: "missing" };
+  if (!res.ok) return { kind: "error", status: res.status, message: ghErrorMessage(res.status) };
+
+  let json;
+  try{ json = await res.json(); }
+  catch(e){ return { kind: "error", status: res.status, message: "Could not read GitHub's response." }; }
+
+  if (json.encoding !== "base64" || typeof json.content !== "string"){
+    return { kind: "error", status: res.status,
+      message: "GitHub did not return the file inline — it may be too large for the Contents API." };
+  }
+  let text;
+  try{ text = b64ToText(json.content); }
+  catch(e){ return { kind: "error", status: res.status, message: "The file in the repo could not be decoded." }; }
+
+  return { kind: "ok", text, sha: json.sha };
+}
+
+async function putRemote(fileText){
+  const body = {
+    message: "vault: update " + new Date().toISOString(),
+    content: textToB64(fileText)
+  };
+  if (state.sha) body.sha = state.sha;   // omitted only when creating the file
+
+  let res;
+  try{
+    res = await fetch(ghContentsUrl(), {
+      method: "PUT",
+      headers: Object.assign({ "Content-Type": "application/json" }, ghHeaders()),
+      body: JSON.stringify(body)
+    });
+  } catch(e){
+    return { kind: "network" };
+  }
+  if (res.status === 409 || res.status === 422) return { kind: "conflict" };
+  if (!res.ok) return { kind: "error", status: res.status, message: ghErrorMessage(res.status) };
+
+  let json;
+  try{ json = await res.json(); }
+  catch(e){ return { kind: "error", status: res.status, message: "Could not read GitHub's response." }; }
+  return { kind: "ok", sha: json && json.content ? json.content.sha : null };
+}
+
+/* ================= banners ================= */
+function clearBanners(){
+  el('lockBannerSlot').innerHTML = "";
+  el('mainBannerSlot').innerHTML = "";
+}
+function addBanner(slotId, kind, text, actions){
+  const b = document.createElement('div');
+  b.className = "banner" + (kind ? " " + kind : "");
+  const p = document.createElement('div');
+  p.textContent = text;
+  b.appendChild(p);
+  if (actions && actions.length){
+    const row = document.createElement('div');
+    row.className = "banner-actions";
+    actions.forEach(a => {
+      const btn = document.createElement('button');
+      btn.textContent = a.label;
+      btn.addEventListener('click', a.onClick);
+      row.appendChild(btn);
+    });
+    b.appendChild(row);
+  }
+  el(slotId).appendChild(b);
+  return b;
+}
+
+function renderMainBanners(){
+  el('mainBannerSlot').innerHTML = "";
+  if (state.mode === "offline"){
+    const when = state.cachedAt ? new Date(state.cachedAt).toLocaleString('en-GB') : "unknown time";
+    addBanner('mainBannerSlot', 'warn',
+      "Offline — read-only. Showing the copy cached on this device at " + when +
+      ". Saving, adding, editing and deleting are disabled until you're back online. Copying still works.",
+      []);
+  }
+  if (state.conflict){
+    addBanner('mainBannerSlot', 'err',
+      "The vault was changed elsewhere since you loaded it. Your changes have NOT been saved and " +
+      "saving is blocked, so nothing gets overwritten. Reload to fetch the current version — " +
+      "any unsaved edits in this session will be lost.",
+      [{ label: "Reload from GitHub", onClick: () => reloadFromRemote(true) }]);
+  }
+  if (state.backOnline){
+    addBanner('mainBannerSlot', '',
+      "Network is back. Reload to fetch the current vault and re-enable saving.",
+      [{ label: "Reload now", onClick: () => reloadFromRemote(true) },
+       { label: "Stay read-only", onClick: () => { state.backOnline = false; renderMainBanners(); } }]);
+  }
+}
+
+/* ================= sync status indicator ================= */
+function setStatus(){
+  const dot = el('statusDot');
+  const txt = el('statusText');
+  if (state.conflict){
+    dot.className = 'status-dot error';
+    txt.textContent = 'Conflict — reload required';
+  } else if (state.mode === "offline"){
+    dot.className = 'status-dot offline';
+    txt.textContent = 'Offline · read-only';
+  } else if (state.dirty){
+    dot.className = 'status-dot dirty';
+    txt.textContent = 'Unsaved changes';
+  } else {
+    dot.className = 'status-dot saved';
+    txt.textContent = 'Synced';
+  }
+}
+function markDirty(d){
+  state.dirty = d;
+  setStatus();
+}
+
+/* ================= read-only mode ================= */
+function isReadOnly(){ return state.mode === "offline" || state.conflict; }
+
+function applyReadOnly(){
+  const ro = isReadOnly();
+  el('btnSave').classList.toggle('hidden', state.mode === "offline");
+  el('btnSave').disabled = ro;
+  el('btnAddEntry').classList.toggle('hidden', state.mode === "offline");
+  el('btnAddEntry').disabled = ro;
+}
+
+/* ================= load / unlock flow ================= */
+async function reloadFromRemote(fromMain){
+  if (fromMain && state.dirty && !state.conflict){
+    if (!confirm('You have unsaved changes that will be lost. Reload anyway?')) return;
+  }
+  lockVault(true);
+  await bootLoad();
+}
+
+async function bootLoad(){
+  state.cfg = loadConfig();
+  if (!state.cfg){ openSettings(null); return; }
+
+  clearBanners();
+  showScreen('lockScreen');
+  showLockSubState('loadingState');
+  el('lockSub').textContent = state.cfg.owner + "/" + state.cfg.repo + " · " + state.cfg.path;
+
+  const res = await fetchRemote();
+
+  if (res.kind === "ok"){
+    state.mode = "online";
+    state.sha = res.sha;
+    state.cachedAt = null;
+    state.conflict = false;
+    writeCache(res.text, res.sha);                 // offline cache, still encrypted
+    try{
+      state.remoteFile = JSON.parse(res.text);
+    } catch(e){
+      showLoadError("The file in the repo isn't valid JSON — it may not be a vault file.");
+      return;
+    }
+    if (!state.remoteFile.salt || !state.remoteFile.iv || !state.remoteFile.ciphertext){
+      showLoadError("That file doesn't look like a vault file (missing salt/iv/ciphertext).");
+      return;
+    }
+    showLockSubState('unlockState');
+    el('unlockPassword').value = '';
+    el('unlockError').textContent = '';
+    el('unlockPassword').focus();
+    return;
+  }
+
+  if (res.kind === "missing"){
+    state.mode = "new";
+    state.sha = null;
+    state.remoteFile = null;
+    showLockSubState('createState');
+    el('createPassword').value = ''; el('createPassword2').value = '';
+    el('createError').textContent = '';
+    el('createStrengthFill').style.width = '0%';
+    return;
+  }
+
+  if (res.kind === "network"){
+    const cache = readCache();
+    if (cache){
+      state.mode = "offline";
+      state.sha = null;                             // never save with a stale sha
+      state.cachedAt = cache.fetchedAt;
+      try{
+        state.remoteFile = JSON.parse(cache.file);
+      } catch(e){
+        showLoadError("No network, and the cached copy on this device is unreadable.");
+        return;
+      }
+      addBanner('lockBannerSlot', 'warn',
+        "Offline — unlocking the copy cached on this device at " +
+        new Date(cache.fetchedAt).toLocaleString('en-GB') + ". Read-only until you're back online.");
+      showLockSubState('unlockState');
+      el('unlockPassword').value = '';
+      el('unlockError').textContent = '';
+      el('unlockPassword').focus();
+      return;
+    }
+    showLoadError("Can't reach GitHub, and there's no cached copy on this device yet. " +
+      "Connect to the network and try again.");
+    return;
+  }
+
+  showLoadError(res.message);
+}
+
+function showLoadError(msg){
+  showLockSubState('loadErrorState');
+  el('loadErrorText').textContent = msg;
+}
+
+async function unlockVault(){
+  const pw = el('unlockPassword').value;
+  if (!pw){ el('unlockError').textContent = 'Enter your master password.'; return; }
+  el('unlockError').textContent = 'Deriving key…';
+  const parsed = state.remoteFile;
+  try{
+    const saltBytes = new Uint8Array(b64ToBuf(parsed.salt));
+    const key = await deriveKey(pw, saltBytes, parsed.iterations || PBKDF2_ITERATIONS);
+    const data = await decryptVault(key, parsed.iv, parsed.ciphertext);
+    state.key = key;
+    state.salt = parsed.salt;
+    state.iterations = parsed.iterations || PBKDF2_ITERATIONS;
+    state.entries = normaliseEntries(data.entries || []);
+    el('unlockPassword').value = '';
+    el('unlockError').textContent = '';
+    enterMainScreen();
+  } catch(e){
+    el('unlockError').textContent = 'Wrong password, or the file is corrupted.';
+  }
+}
+
+// Tolerate vault files written before categories/tags/favourites/custom
+// fields existed — fill in the new shape with safe defaults.
+function normaliseEntries(list){
+  return list.map(en => ({
+    id: en.id || uid(),
+    title: en.title || "",
+    username: en.username || "",
+    password: en.password || "",
+    url: en.url || "",
+    notes: en.notes || "",
+    category: en.category || "",
+    tags: Array.isArray(en.tags) ? en.tags.filter(t => typeof t === "string") : [],
+    favourite: !!en.favourite,
+    customFields: Array.isArray(en.customFields)
+      ? en.customFields
+          .filter(f => f && typeof f === "object")
+          .map(f => ({ label: f.label || "", value: f.value || "", secret: !!f.secret }))
+      : []
+  }));
+}
+
+function enterMainScreen(){
+  showScreen('mainScreen');
+  state.revealed.clear();
+  state.search = '';
+  el('searchBox').value = '';
+  markDirty(false);
+  applyReadOnly();
+  renderMainBanners();
+  renderFilters();
+  renderEntries();
+  resetLockTimer();
+}
+
+/* ================= create new vault ================= */
+el('createPassword').addEventListener('input', ()=>{
+  const s = estimatePasswordStrength(el('createPassword').value);
+  const fill = el('createStrengthFill');
+  fill.style.width = s + '%';
+  fill.style.background = s < 35 ? 'var(--danger)' : s < 65 ? 'var(--warn)' : 'var(--ok)';
+});
+
+el('btnCreateConfirm').addEventListener('click', async ()=>{
+  const p1 = el('createPassword').value, p2 = el('createPassword2').value;
+  if (p1.length < 8){ el('createError').textContent = 'Use at least 8 characters — longer is better.'; return; }
+  if (p1 !== p2){ el('createError').textContent = 'Passwords do not match.'; return; }
+  el('createError').textContent = 'Creating…';
+
+  const saltBytes = randomBytes(16);
+  state.key = await deriveKey(p1, saltBytes, PBKDF2_ITERATIONS);
+  state.salt = bufToB64(saltBytes);
+  state.iterations = PBKDF2_ITERATIONS;
+  state.entries = [];
+  state.sha = null;
+  state.mode = "online";
+  state.conflict = false;
+
+  el('createPassword').value = ''; el('createPassword2').value = '';
+  enterMainScreen();
+  markDirty(true);                    // stays amber if the first write fails
+  const ok = await saveVault(true);
+  el('createError').textContent = '';
+  if (ok) toast('Vault created in ' + state.cfg.repo + '.');
+});
+
+/* ================= save ================= */
+async function saveVault(silent){
+  if (!state.key) return false;
+  if (state.mode === "offline"){ toast('Offline — saving is disabled.'); return false; }
+  if (state.conflict){ toast('Reload required before you can save.'); return false; }
+
+  const payload = await encryptVault(state.key, { entries: state.entries });
+  const fileObj = {
+    version: 1,
+    salt: state.salt,
+    iterations: state.iterations,
+    iv: payload.iv,
+    ciphertext: payload.ciphertext
+  };
+  const text = JSON.stringify(fileObj, null, 2);
+
+  el('btnSave').disabled = true;
+  const res = await putRemote(text);
+  el('btnSave').disabled = false;
+
+  if (res.kind === "ok"){
+    state.sha = res.sha || state.sha;
+    writeCache(text, state.sha);
+    markDirty(false);
+    renderMainBanners();
+    if (!silent) toast('Saved to GitHub.');
+    return true;
+  }
+
+  if (res.kind === "conflict"){
+    state.conflict = true;
+    setStatus();
+    applyReadOnly();
+    renderMainBanners();
+    renderEntries();
+    toast('Not saved — the vault changed elsewhere.');
+    return false;
+  }
+
+  if (res.kind === "network"){
+    toast('Not saved — no connection to GitHub.');
+    return false;
+  }
+
+  toast('Not saved — ' + res.message);
+  return false;
+}
+
+el('btnSave').addEventListener('click', ()=> saveVault(false));
+el('btnReload').addEventListener('click', ()=> reloadFromRemote(true));
+el('btnReloadRemote').addEventListener('click', ()=> bootLoad());
+el('btnRetryLoad').addEventListener('click', ()=> bootLoad());
+el('btnUnlock').addEventListener('click', unlockVault);
+el('unlockPassword').addEventListener('keydown', e => { if (e.key === 'Enter') unlockVault(); });
+
+/* ================= lock / auto-lock (ported behaviour) ================= */
+function resetLockTimer(){
+  clearTimeout(state.lockTimer);
+  state.lockTimer = setTimeout(()=> lockVault(false), LOCK_TIMEOUT_MS);
+}
+['click','keydown','mousemove','touchstart'].forEach(evt =>
+  document.addEventListener(evt, ()=> { if (state.key) resetLockTimer(); }, {passive:true})
+);
+
+function lockVault(force){
+  if (!force && state.dirty && !isReadOnly()){
+    if (!confirm('You have unsaved changes that will be lost. Lock anyway?')){ resetLockTimer(); return; }
+  }
+  clearTimeout(state.lockTimer);
+  state.key = null;
+  state.entries = [];
+  state.salt = null;
+  state.editingEntryId = null;
+  state.dirty = false;
+  state.revealed.clear();
+  closeEntryModal();
+  if (!force){
+    showScreen('lockScreen');
+    showLockSubState(state.remoteFile ? 'unlockState' : 'loadingState');
+    el('unlockPassword').value = '';
+    el('unlockError').textContent = '';
+  }
+}
+el('btnLock').addEventListener('click', ()=> lockVault(false));
+
+window.addEventListener('beforeunload', (e)=>{
+  if (state.dirty){ e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ================= connectivity ================= */
+window.addEventListener('online', ()=>{
+  // Never flip modes underneath the user mid-session — offer a reload.
+  if (state.mode === "offline"){
+    state.backOnline = true;
+    if (state.key) renderMainBanners();
+  }
+});
+window.addEventListener('offline', ()=>{
+  if (state.mode === "online") toast('Network lost — saving will fail until it returns.');
+});
+
+/* ================= clipboard (ported, with auto-clear) ================= */
+function copyToClipboard(text, label, isSecret){
+  if (!text) return;
+  if (!navigator.clipboard){ toast('Clipboard not available in this browser.'); return; }
+  navigator.clipboard.writeText(text).then(()=>{
+    toast(isSecret ? label + ' — clears in 20s' : label);
+    if (isSecret){
+      clearTimeout(state.clipboardTimer);
+      state.clipboardTimer = setTimeout(async ()=>{
+        try{
+          const cur = await navigator.clipboard.readText();
+          if (cur === text) await navigator.clipboard.writeText('');
+        } catch(e){ /* clipboard read may be blocked, ignore */ }
+      }, CLIPBOARD_CLEAR_MS);
+    }
+  }).catch(()=> toast('Could not access clipboard.'));
+}
+
+/* ================= derived categories / tags ================= */
+function allCategories(){
+  const set = new Set();
+  state.entries.forEach(en => { if (en.category) set.add(en.category); });
+  return Array.from(set).sort((a,b)=> a.localeCompare(b));
+}
+function allTags(){
+  const set = new Set();
+  state.entries.forEach(en => (en.tags||[]).forEach(t => set.add(t)));
+  return Array.from(set).sort((a,b)=> a.localeCompare(b));
+}
+
+function renderFilters(){
+  const cats = allCategories();
+  const tags = allTags();
+
+  // Drop filters whose category/tag no longer exists on any entry.
+  if (state.catFilter !== "All" && !cats.includes(state.catFilter)) state.catFilter = "All";
+  Array.from(state.tagFilter).forEach(t => { if (!tags.includes(t)) state.tagFilter.delete(t); });
+
+  const catRow = el('catRow');
+  catRow.innerHTML = '';
+  ["All"].concat(cats).forEach(c => {
+    const pill = document.createElement('div');
+    pill.className = 'pill' + (state.catFilter === c ? ' active' : '');
+    pill.textContent = c;
+    pill.addEventListener('click', ()=>{
+      state.catFilter = c;
+      renderFilters();
+      renderEntries();
+    });
+    catRow.appendChild(pill);
+  });
+
+  const tagRow = el('tagRow');
+  tagRow.innerHTML = '';
+  el('tagBlock').classList.toggle('hidden', tags.length === 0);
+  tags.forEach(t => {
+    const chip = document.createElement('span');
+    chip.className = 'tag-chip' + (state.tagFilter.has(t) ? ' active' : '');
+    chip.textContent = t;
+    chip.addEventListener('click', ()=> toggleTagFilter(t));
+    tagRow.appendChild(chip);
+  });
+
+  // Keep the datalist for the modal's category typeahead in step.
+  const dl = el('catSuggestions');
+  dl.innerHTML = '';
+  cats.forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    dl.appendChild(opt);
+  });
+}
+
+function toggleTagFilter(t){
+  if (state.tagFilter.has(t)) state.tagFilter.delete(t); else state.tagFilter.add(t);
+  renderFilters();
+  renderEntries();
+}
+
+/* ================= entry list ================= */
+el('searchBox').addEventListener('input', ()=>{
+  state.search = el('searchBox').value.trim().toLowerCase();
+  renderEntries();
+});
+
+function matchesSearch(en, q){
+  if (!q) return true;
+  const hay = [
+    en.title, en.username, en.url, en.notes, en.category,
+    (en.tags||[]).join(" "),
+    (en.customFields||[]).filter(f => !f.secret).map(f => f.label + " " + f.value).join(" "),
+    (en.customFields||[]).filter(f => f.secret).map(f => f.label).join(" ")
+  ].join(" ").toLowerCase();
+  return hay.includes(q);
+}
+
+function renderEntries(){
+  const q = state.search;
+  const filtering = !!q || state.catFilter !== "All" || state.tagFilter.size > 0;
+
+  let list = state.entries.filter(en =>
+    matchesSearch(en, q) &&
+    (state.catFilter === "All" || en.category === state.catFilter) &&
+    (state.tagFilter.size === 0 || Array.from(state.tagFilter).every(t => (en.tags||[]).includes(t)))
+  );
+  list.sort((a,b)=> (a.title||'').localeCompare(b.title||''));
+
+  const favList = el('favList');
+  const entryList = el('entryList');
+  favList.innerHTML = '';
+  entryList.innerHTML = '';
+
+  if (list.length === 0){
+    el('favTitle').classList.add('hidden');
+    el('allTitle').classList.add('hidden');
+    const msg = state.entries.length === 0
+      ? 'No entries yet — add your first one.'
+      : 'No matches.';
+    const div = document.createElement('div');
+    div.className = 'empty-state';
+    div.textContent = msg;
+    entryList.appendChild(div);
+    return;
+  }
+
+  if (filtering){
+    // Search or filter active — flat list, favourites section collapses away.
+    el('favTitle').classList.add('hidden');
+    el('allTitle').classList.remove('hidden');
+    el('allTitle').textContent = 'Results';
+    list.forEach(en => entryList.appendChild(entryCard(en)));
+    return;
+  }
+
+  const favs = list.filter(en => en.favourite);
+  const rest = list.filter(en => !en.favourite);
+
+  el('favTitle').classList.toggle('hidden', favs.length === 0);
+  favs.forEach(en => favList.appendChild(entryCard(en)));
+
+  el('allTitle').classList.toggle('hidden', rest.length === 0);
+  el('allTitle').textContent = 'All entries';
+  rest.forEach(en => entryList.appendChild(entryCard(en)));
+}
+
+function dots(n){ return "•".repeat(Math.max(6, Math.min(16, n || 8))); }
+
+function entryCard(en){
+  const ro = isReadOnly();
+  const card = document.createElement('div');
+  card.className = 'entry';
+
+  /* --- top row: star, title, category, actions --- */
+  const top = document.createElement('div');
+  top.className = 'entry-top';
+
+  const titleRow = document.createElement('div');
+  titleRow.className = 'entry-title-row';
+
+  const star = document.createElement('span');
+  star.className = 'star' + (en.favourite ? '' : ' off') + (ro ? ' locked' : '');
+  star.textContent = en.favourite ? '★' : '☆';
+  star.title = ro ? 'Read-only' : (en.favourite ? 'Remove from favourites' : 'Add to favourites');
+  if (!ro){
+    star.addEventListener('click', ()=>{
+      en.favourite = !en.favourite;
+      markDirty(true);
+      renderEntries();
+    });
+  }
+  titleRow.appendChild(star);
+
+  const title = document.createElement('span');
+  title.className = 'entry-title';
+  title.textContent = en.title || '(untitled)';
+  titleRow.appendChild(title);
+
+  if (en.category){
+    const badge = document.createElement('span');
+    badge.className = 'cat-badge';
+    badge.textContent = en.category;
+    badge.title = 'Filter by this category';
+    badge.addEventListener('click', ()=>{
+      state.catFilter = state.catFilter === en.category ? 'All' : en.category;
+      renderFilters();
+      renderEntries();
+    });
+    titleRow.appendChild(badge);
+  }
+  top.appendChild(titleRow);
+
+  const actions = document.createElement('div');
+  actions.className = 'entry-actions';
+  actions.appendChild(iconButton('👤', 'Copy username',
+    ()=> copyToClipboard(en.username, 'Username copied', false)));
+  actions.appendChild(iconButton('🔑', 'Copy password',
+    ()=> copyToClipboard(en.password, 'Password copied', true)));
+  if (!ro){
+    actions.appendChild(iconButton('✎', 'Edit', ()=> openEntryModal(en.id)));
+  }
+  top.appendChild(actions);
+  card.appendChild(top);
+
+  /* --- detail line: username · password (masked, revealable) --- */
+  const detail = document.createElement('div');
+  detail.className = 'entry-detail';
+  const user = document.createElement('span');
+  user.textContent = en.username || '—';
+  detail.appendChild(user);
+
+  const sep = document.createElement('span');
+  sep.textContent = '·';
+  detail.appendChild(sep);
+
+  const pwKey = en.id;
+  const pwSpan = document.createElement('span');
+  pwSpan.className = 'pw-dots';
+  const shown = state.revealed.has(pwKey);
+  pwSpan.textContent = en.password ? (shown ? en.password : dots(en.password.length)) : '—';
+  if (shown) pwSpan.classList.remove('pw-dots');
+  detail.appendChild(pwSpan);
+
+  if (en.password){
+    const rev = document.createElement('button');
+    rev.className = 'reveal';
+    rev.type = 'button';
+    rev.textContent = shown ? '🙈' : '👁';
+    rev.title = shown ? 'Hide password' : 'Reveal password';
+    rev.addEventListener('click', ()=>{
+      if (state.revealed.has(pwKey)) state.revealed.delete(pwKey); else state.revealed.add(pwKey);
+      renderEntries();
+    });
+    detail.appendChild(rev);
+  }
+  card.appendChild(detail);
+
+  /* --- url --- */
+  if (en.url){
+    const a = document.createElement('a');
+    a.className = 'entry-url';
+    a.href = safeUrl(en.url);
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = en.url;
+    const wrap = document.createElement('div');
+    wrap.style.marginTop = '4px';
+    wrap.appendChild(a);
+    card.appendChild(wrap);
+  }
+
+  /* --- notes --- */
+  if (en.notes){
+    const n = document.createElement('div');
+    n.className = 'entry-notes';
+    n.textContent = en.notes;
+    card.appendChild(n);
+  }
+
+  /* --- tags --- */
+  if ((en.tags||[]).length){
+    const tagRow = document.createElement('div');
+    tagRow.className = 'tag-row';
+    en.tags.forEach(t => {
+      const chip = document.createElement('span');
+      chip.className = 'tag-chip' + (state.tagFilter.has(t) ? ' active' : '');
+      chip.textContent = t;
+      chip.title = 'Filter by this tag';
+      chip.addEventListener('click', ()=> toggleTagFilter(t));
+      tagRow.appendChild(chip);
+    });
+    card.appendChild(tagRow);
+  }
+
+  /* --- custom fields, each masked and revealed/copied individually --- */
+  if ((en.customFields||[]).length){
+    const cfWrap = document.createElement('div');
+    cfWrap.className = 'custom-fields';
+    en.customFields.forEach((f, i) => {
+      const key = en.id + '::' + i;
+      const isShown = !f.secret || state.revealed.has(key);
+      const row = document.createElement('div');
+      row.className = 'cf-row';
+
+      const lab = document.createElement('span');
+      lab.className = 'cf-label';
+      lab.textContent = f.label || '(unlabelled)';
+      row.appendChild(lab);
+
+      const right = document.createElement('div');
+      right.className = 'cf-right';
+      const val = document.createElement('span');
+      val.className = 'cf-value';
+      val.textContent = isShown ? (f.value || '—') : dots((f.value||'').length);
+      right.appendChild(val);
+
+      if (f.secret && f.value){
+        const rev = document.createElement('button');
+        rev.className = 'cf-btn';
+        rev.type = 'button';
+        rev.textContent = isShown ? '🙈' : '👁';
+        rev.title = isShown ? 'Hide' : 'Reveal';
+        rev.addEventListener('click', ()=>{
+          if (state.revealed.has(key)) state.revealed.delete(key); else state.revealed.add(key);
+          renderEntries();
+        });
+        right.appendChild(rev);
+      }
+      if (f.value){
+        const cp = document.createElement('button');
+        cp.className = 'cf-btn';
+        cp.type = 'button';
+        cp.textContent = '⧉';
+        cp.title = 'Copy';
+        cp.addEventListener('click', ()=>
+          copyToClipboard(f.value, (f.label || 'Field') + ' copied', !!f.secret));
+        right.appendChild(cp);
+      }
+      row.appendChild(right);
+      cfWrap.appendChild(row);
+    });
+    card.appendChild(cfWrap);
+  }
+
+  return card;
+}
+
+function iconButton(glyph, title, onClick){
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = glyph;
+  b.title = title;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+// Only ever produce http/https hrefs — never javascript: or data:.
+function safeUrl(u){
+  const s = String(u).trim();
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return '#';   // some other scheme — refuse
+  return 'https://' + s;
+}
+
+/* ================= entry modal ================= */
+el('btnAddEntry').addEventListener('click', ()=> openEntryModal(null));
+
+function openEntryModal(id){
+  if (isReadOnly()){ toast('Read-only right now.'); return; }
+  state.editingEntryId = id;
+  const isEdit = !!id;
+  const en = isEdit
+    ? state.entries.find(e => e.id === id)
+    : {title:'',username:'',password:'',url:'',notes:'',category:'',tags:[],favourite:false,customFields:[]};
+  if (!en) return;
+
+  el('entryModalTitle').textContent = isEdit ? 'Edit entry' : 'Add entry';
+  el('fTitle').value = en.title || '';
+  el('fUsername').value = en.username || '';
+  el('fPassword').value = en.password || '';
+  el('fPassword').type = 'password';
+  el('fUrl').value = en.url || '';
+  el('fNotes').value = en.notes || '';
+  el('fCategory').value = en.category || '';
+  el('fTagInput').value = '';
+  el('entryError').textContent = '';
+
+  state.modalTags = (en.tags || []).slice();
+  renderModalTags();
+
+  state.modalFavourite = !!en.favourite;
+  renderModalFavourite();
+
+  el('cfEditList').innerHTML = '';
+  (en.customFields || []).forEach(f => addCustomFieldRow(f.label, f.value, f.secret));
+
+  updateModalStrength();
+  el('btnDeleteEntry').classList.toggle('hidden', !isEdit);
+  el('genPanel').classList.add('hidden');
+  el('entryModalBackdrop').classList.remove('hidden');
+  el('fTitle').focus();
+}
+
+function closeEntryModal(){
+  el('entryModalBackdrop').classList.add('hidden');
+  state.editingEntryId = null;
+  state.modalTags = [];
+  el('fPassword').value = '';
+}
+el('btnCancelEntry').addEventListener('click', closeEntryModal);
+el('entryModalBackdrop').addEventListener('click', (e)=>{
+  if (e.target === el('entryModalBackdrop')) closeEntryModal();
+});
+document.addEventListener('keydown', (e)=>{
+  if (e.key === 'Escape' && !el('entryModalBackdrop').classList.contains('hidden')) closeEntryModal();
+});
+
+/* --- password field: show/hide, generator, strength --- */
+el('btnTogglePw').addEventListener('click', ()=>{
+  const f = el('fPassword');
+  f.type = f.type === 'password' ? 'text' : 'password';
+});
+el('btnGenToggle').addEventListener('click', ()=> el('genPanel').classList.toggle('hidden'));
+el('genLen').addEventListener('input', ()=> el('genLenVal').textContent = el('genLen').value);
+el('fPassword').addEventListener('input', updateModalStrength);
+
+function updateModalStrength(){
+  const s = estimatePasswordStrength(el('fPassword').value);
+  const fill = el('fStrengthFill');
+  fill.style.width = s + '%';
+  fill.style.background = s < 35 ? 'var(--danger)' : s < 65 ? 'var(--warn)' : 'var(--ok)';
+}
+
+el('btnGenerate').addEventListener('click', ()=>{
+  const pw = genPassword(parseInt(el('genLen').value,10), {
+    upper: el('genUpper').checked, lower: el('genLower').checked,
+    digits: el('genDigits').checked, symbols: el('genSymbols').checked,
+    excludeAmbiguous: el('genAmbig').checked
+  });
+  el('fPassword').value = pw;
+  el('fPassword').type = 'text';
+  updateModalStrength();
+});
+
+/* --- tags: type + Enter to add a chip --- */
+function renderModalTags(){
+  const wrap = el('tagInputWrap');
+  Array.from(wrap.querySelectorAll('.tag-edit')).forEach(n => n.remove());
+  const input = el('fTagInput');
+  state.modalTags.forEach(t => {
+    const chip = document.createElement('span');
+    chip.className = 'tag-edit';
+    const label = document.createElement('span');
+    label.textContent = t;
+    chip.appendChild(label);
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '×';
+    x.title = 'Remove tag';
+    x.addEventListener('click', ()=>{
+      state.modalTags = state.modalTags.filter(v => v !== t);
+      renderModalTags();
+    });
+    chip.appendChild(x);
+    wrap.insertBefore(chip, input);
+  });
+}
+
+function addModalTag(raw){
+  const t = raw.trim().replace(/\s+/g, '-').toLowerCase();
+  if (!t) return;
+  if (!state.modalTags.includes(t)) state.modalTags.push(t);
+  renderModalTags();
+}
+
+el('fTagInput').addEventListener('keydown', (e)=>{
+  if (e.key === 'Enter' || e.key === ','){
+    e.preventDefault();
+    addModalTag(el('fTagInput').value);
+    el('fTagInput').value = '';
+  } else if (e.key === 'Backspace' && el('fTagInput').value === '' && state.modalTags.length){
+    state.modalTags.pop();
+    renderModalTags();
+  }
+});
+el('fTagInput').addEventListener('blur', ()=>{
+  if (el('fTagInput').value.trim()){
+    addModalTag(el('fTagInput').value);
+    el('fTagInput').value = '';
+  }
+});
+el('tagInputWrap').addEventListener('click', ()=> el('fTagInput').focus());
+
+/* --- favourite toggle --- */
+function renderModalFavourite(){
+  const star = el('favStar');
+  star.textContent = state.modalFavourite ? '★' : '☆';
+  star.classList.toggle('off', !state.modalFavourite);
+  el('favLabel').textContent = state.modalFavourite ? 'Favourite' : 'Not a favourite';
+}
+el('favToggle').addEventListener('click', ()=>{
+  state.modalFavourite = !state.modalFavourite;
+  renderModalFavourite();
+});
+
+/* --- custom fields --- */
+function addCustomFieldRow(label, value, secret){
+  const row = document.createElement('div');
+  row.className = 'cf-edit';
+
+  const top = document.createElement('div');
+  top.className = 'cf-edit-top';
+  const lab = document.createElement('input');
+  lab.type = 'text'; lab.placeholder = 'Label'; lab.value = label || '';
+  lab.className = 'cf-edit-label';
+  const val = document.createElement('input');
+  val.type = 'text'; val.placeholder = 'Value'; val.value = value || '';
+  val.className = 'cf-edit-value field-mono';
+  top.appendChild(lab); top.appendChild(val);
+  row.appendChild(top);
+
+  const bottom = document.createElement('div');
+  bottom.className = 'cf-edit-bottom';
+  const secLabel = document.createElement('label');
+  const cb = document.createElement('input');
+  cb.type = 'checkbox'; cb.checked = !!secret; cb.className = 'cf-edit-secret';
+  secLabel.appendChild(cb);
+  secLabel.appendChild(document.createTextNode('Secret (mask it, auto-clear clipboard)'));
+  bottom.appendChild(secLabel);
+
+  const rm = document.createElement('button');
+  rm.type = 'button';
+  rm.className = 'ghost';
+  rm.textContent = 'Remove';
+  rm.addEventListener('click', ()=> row.remove());
+  bottom.appendChild(rm);
+  row.appendChild(bottom);
+
+  el('cfEditList').appendChild(row);
+}
+el('btnAddCustomField').addEventListener('click', ()=> addCustomFieldRow('', '', false));
+
+function readCustomFields(){
+  return Array.from(el('cfEditList').querySelectorAll('.cf-edit')).map(row => ({
+    label: row.querySelector('.cf-edit-label').value.trim(),
+    value: row.querySelector('.cf-edit-value').value,
+    secret: row.querySelector('.cf-edit-secret').checked
+  })).filter(f => f.label || f.value);
+}
+
+/* --- save / delete entry --- */
+el('btnSaveEntry').addEventListener('click', ()=>{
+  if (isReadOnly()){ toast('Read-only right now.'); return; }
+  const title = el('fTitle').value.trim();
+  if (!title){ el('entryError').textContent = 'Give it a name.'; return; }
+
+  if (el('fTagInput').value.trim()){          // catch a tag typed but not entered
+    addModalTag(el('fTagInput').value);
+    el('fTagInput').value = '';
+  }
+
+  const data = {
+    title,
+    username: el('fUsername').value.trim(),
+    password: el('fPassword').value,
+    url: el('fUrl').value.trim(),
+    notes: el('fNotes').value,
+    category: el('fCategory').value.trim(),
+    tags: state.modalTags.slice(),
+    favourite: state.modalFavourite,
+    customFields: readCustomFields()
+  };
+
+  if (state.editingEntryId){
+    const en = state.entries.find(e => e.id === state.editingEntryId);
+    if (en) Object.assign(en, data);
+  } else {
+    data.id = uid();
+    state.entries.push(data);
+  }
+
+  markDirty(true);
+  closeEntryModal();
+  renderFilters();
+  renderEntries();
+  toast('Entry saved locally — press Save to sync.');
+});
+
+el('btnDeleteEntry').addEventListener('click', ()=>{
+  if (isReadOnly()){ toast('Read-only right now.'); return; }
+  if (!confirm('Delete this entry? This cannot be undone once you save.')) return;
+  state.entries = state.entries.filter(e => e.id !== state.editingEntryId);
+  markDirty(true);
+  closeEntryModal();
+  renderFilters();
+  renderEntries();
+});
+
+/* ================= settings screen ================= */
+function openSettings(returnScreen){
+  state.returnScreen = returnScreen;
+  const c = state.cfg || {};
+  el('cfgOwner').value = c.owner || '';
+  // No default repo name here — this file is public, so it must not name
+  // the private repo that holds the vault.
+  el('cfgRepo').value = c.repo || '';
+  el('cfgPath').value = c.path || 'vault.json';
+  el('cfgToken').value = c.token || '';
+  el('cfgError').textContent = '';
+  el('btnCfgCancel').classList.toggle('hidden', !returnScreen);
+  el('btnCfgForget').classList.toggle('hidden', !state.cfg);
+  showScreen('setupScreen');
+  el('cfgOwner').focus();
+}
+el('btnSettings').addEventListener('click', ()=> openSettings('mainScreen'));
+el('btnLockSettings').addEventListener('click', ()=> openSettings('lockScreen'));
+el('btnCreateSettings').addEventListener('click', ()=> openSettings('lockScreen'));
+el('btnErrorSettings').addEventListener('click', ()=> openSettings('lockScreen'));
+
+el('btnCfgSave').addEventListener('click', async ()=>{
+  const cfg = {
+    owner: el('cfgOwner').value.trim(),
+    repo:  el('cfgRepo').value.trim(),
+    path:  el('cfgPath').value.trim() || 'vault.json',
+    token: el('cfgToken').value.trim()
+  };
+  if (!cfg.owner || !cfg.repo || !cfg.token){
+    el('cfgError').textContent = 'Owner, repo and token are all required.';
+    return;
+  }
+  if (/\s/.test(cfg.owner) || /\s/.test(cfg.repo)){
+    el('cfgError').textContent = 'Owner and repo cannot contain spaces.';
+    return;
+  }
+  saveConfig(cfg);
+  state.cfg = cfg;
+  el('cfgToken').value = '';
+  el('cfgError').textContent = '';
+
+  if (state.returnScreen === 'mainScreen' && state.key){
+    // Vault is open — keep the session, just point it at the new location.
+    showScreen('mainScreen');
+    toast('Settings saved.');
+    return;
+  }
+  await bootLoad();
+});
+
+el('btnCfgCancel').addEventListener('click', ()=>{
+  el('cfgToken').value = '';
+  if (state.returnScreen === 'mainScreen' && state.key) showScreen('mainScreen');
+  else showScreen('lockScreen');
+});
+
+el('btnCfgForget').addEventListener('click', ()=>{
+  if (!confirm('Forget the GitHub token and repo settings on this device? The vault file in GitHub is not touched.')) return;
+  clearConfig();
+  state.cfg = null;
+  lockVault(true);
+  openSettings(null);
+  toast('Token and repo settings cleared from this device.');
+});
+
+/* ================= service worker ================= */
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./service-worker.js').catch(()=>{
+      /* Registration fails on file:// or without HTTPS — the app still works,
+         just without offline app-shell caching. Nothing to report. */
+    });
+  });
+}
+
+/* ================= boot ================= */
+if (!window.crypto || !window.crypto.subtle){
+  document.getElementById('app').innerHTML =
+    '<div class="center-wrap"><div class="card"><h1>Unsupported browser</h1>' +
+    '<p class="sub">This browser does not support the Web Crypto API needed for encryption. ' +
+    'Try an up-to-date Chrome, Edge, Firefox or Safari, over HTTPS.</p></div></div>';
+} else {
+  bootLoad();
+}
+
+})();
+</script>
+</body>
+</html>
